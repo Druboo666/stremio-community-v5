@@ -22,6 +22,8 @@ final class CustomAPI {
     var onRecoverServer: (() -> Void)?
     var onDiscordUpdate: ((Object) -> String?)?
     var onDiscordClear: (() -> Void)?
+    var onNuvioStatus: (() -> Object)?
+    var onNuvioEnable: ((Bool) -> Void)?
 
     init(root: URL, bundled: URL, shaders: URL) {
         store = CustomStore(root: root, bundled: bundled, shaders: shaders)
@@ -158,6 +160,12 @@ final class CustomAPI {
             let action = str("action")
             return result(onMain { onPowerAction?(action) ?? false })
         case "recover-streaming-server": onMain { onRecoverServer?() }; return result(true)
+
+        case "nuvio-status": return result(onMain { onNuvioStatus?() })
+        case "nuvio-set-enabled":
+            guard let on = JSON.bool(p["enabled"]) else { throw APIError("enabled must be true or false.") }
+            onMain { onNuvioEnable?(on) }
+            return result(true)
 
         case "imdb-suggest": return result(try IntroProxies.imdbSuggest(str("query")))
         case "introdb-get-segments":

@@ -1,0 +1,9 @@
+{
+  "name": "stremio-community-nuvio",
+  "private": true,
+  "description": "Libraries that Nuvio plugins may require()",
+  "dependencies": {
+    "cheerio": "1.0.0-rc.12",
+    "crypto-js": "4.2.0"
+  }
+}

@@ -200,6 +200,15 @@ check((proxy.cached("a")?["ratings"] as? [Any])?.count == 3, "richer answer kept
 proxy.cacheStore("b", payload(1, false), episode: false); proxy.cacheStore("b", payload(1, true), episode: false)
 check(proxy.cached("b")?["complete"] as? Bool == true, "complete answer replaces")
 
+// MARK: Nuvio switch
+var nuvioOn: Bool?
+api.onNuvioStatus = { ["enabled": nuvioOn ?? false, "url": NSNull()] }
+api.onNuvioEnable = { nuvioOn = $0 }
+check(object("nuvio-status")["enabled"] as? Bool == false, "nuvio starts off")
+check(fails("nuvio-set-enabled") && fails("nuvio-set-enabled", ["enabled": 1]) && nuvioOn == nil, "nuvio needs a clear yes or no")
+_ = call("nuvio-set-enabled", ["enabled": true])
+check(object("nuvio-status")["enabled"] as? Bool == true, "nuvio turned on")
+
 // MARK: Bad input for the online methods
 check(fails("get-title-ratings", ["imdbId": "x", "type": "movie"]) && fails("get-title-ratings", ["imdbId": "tt0903747", "type": "book"]), "ratings input")
 check(fails("map-tv-episode-layout", ["imdbId": "tt0903747"]) && fails("introdb-get-segments", ["imdbId": "tt0903747"]), "episode input")

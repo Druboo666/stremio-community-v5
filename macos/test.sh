@@ -9,4 +9,8 @@ swiftc -Onone -swift-version 5 -import-objc-header Sources/Bridge.h -I vendor/in
   $(ls Sources/*.swift | grep -v /main.swift) Tests/main.swift -o "$OUT/tests"
 # A home folder of its own, so the real settings are never touched.
 mkdir "$OUT/home"
-CFFIXED_USER_HOME="$OUT/home" "$OUT/tests" "$@"
+CFFIXED_USER_HOME="$OUT/home" "$OUT/tests" "$@" & SWIFT=$!
+mkdir "$OUT/nuvio"
+cp -R Resources/nuvio/. vendor/nuvio/node_modules "$OUT/nuvio/"
+vendor/node/node Tests/nuvio.js "$OUT/nuvio"
+wait $SWIFT

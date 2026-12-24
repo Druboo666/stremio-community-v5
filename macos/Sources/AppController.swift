@@ -5,6 +5,7 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
     let settings = Settings()
     let mpv = MPVController()
     let server = StreamingServer()
+    private let nuvio = NuvioServer()
     let webui = WebUIServer()
     let discord = DiscordRPC()
     let updater = Updater()
@@ -114,6 +115,7 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         window?.videoView.videoLayer.destroy()
         mpv.shutdown()
         server.stop()
+        nuvio.stop()
         Log.info("[APP]: Bye")
     }
 
@@ -148,9 +150,12 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
             api.onRecoverServer = { [weak self] in self?.server.recover() }
             api.onDiscordUpdate = { [weak self] in self?.discord.update($0); return nil }
             api.onDiscordClear = { [weak self] in self?.discord.clear() }
+            api.onNuvioStatus = { [weak self] in self?.nuvio.status() ?? [:] }
+            api.onNuvioEnable = { [weak self] in self?.nuvio.setEnabled($0) }
             customAPI = api
         }
         bridge.customAPI = customAPI
+        if bundled { nuvio.startIfEnabled() } else { nuvio.stop() }
         mpv.detailedEndEvents = bundled
         webui.localRoot = bundled ? MyStremio.webui : nil
         Log.info("[WEBUI]: \(bundled ? "Bundled MyStremio interface" : "Hosted interface")")

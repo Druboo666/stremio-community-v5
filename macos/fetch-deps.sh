@@ -45,6 +45,11 @@ lipo -create "$TMP/node-x64/bin/node" "$TMP/node-arm64/bin/node" -output vendor/
 cp "$TMP/node-x64/LICENSE" vendor/node/LICENSE
 echo "$NODE_VERSION" > vendor/node/VERSION
 
+echo "==> Libraries for Nuvio plugins (checksums in package-lock.json)"
+mkdir -p vendor/nuvio
+cp Resources/nuvio/package.json Resources/nuvio/package-lock.json vendor/nuvio/
+(cd vendor/nuvio && ../node/node "$TMP/node-x64/lib/node_modules/npm/bin/npm-cli.js" ci --ignore-scripts --no-audit --no-fund)
+
 echo "==> Stremio server $SERVER_VERSION"
 curl -fSL -o vendor/server.js "https://dl.strem.io/server/$SERVER_VERSION/desktop/server.js"
 

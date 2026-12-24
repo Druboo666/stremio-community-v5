@@ -189,6 +189,8 @@
     },
     openFolder: (folderPath) => invoke('open-folder', { path: folderPath }),
     listPlugins: () => invoke('list-plugins'),
+    nuvioStatus: () => invoke('nuvio-status'),
+    nuvioSetEnabled: (enabled) => invoke('nuvio-set-enabled', { enabled }),
     listThemes: () => invoke('list-themes'),
     readTheme: (fileName) => invoke('read-theme', { fileName }),
     readPlugin: (fileRef) => invoke('read-plugin', { fileRef }),

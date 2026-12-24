@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Nuvio Plugins</title>
+<style>
+  :root { color-scheme: dark; font: 15px -apple-system, system-ui, sans-serif; color: #eee; }
+  body { margin: 0 auto; max-width: 760px; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #aaa; line-height: 1.5; margin: 0 0 18px; }
+  form, .head, .row { display: flex; align-items: center; gap: 10px; }
+  input[type=url] { flex: 1; padding: 11px 14px; border-radius: 10px; border: 1px solid #fff2; background: #fff1; color: #fff; font: inherit; }
+  button { padding: 8px 14px; border-radius: 10px; border: 1px solid #fff2; background: #fff1; color: #fff; font: inherit; cursor: pointer; }
+  button:hover { background: #fff3; } button:disabled { opacity: .5; cursor: default; }
+  section { margin-top: 18px; padding: 16px 18px; border-radius: 14px; background: #ffffff0d; border: 1px solid #ffffff14; }
+  .grow { flex: 1; min-width: 0; } .small { color: #999; font-size: 13px; overflow-wrap: anywhere; } .bad { color: #ff8a80; } .good { color: #81d99a; }
+  .row { padding: 11px 0; border-top: 1px solid #ffffff12; } .head { padding-bottom: 12px; flex-wrap: wrap; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: #7c5cff; }
+  #message { min-height: 20px; margin: 10px 0 0; }
+</style>
+<h1>Nuvio Plugins</h1>
+<p>Paste the address of a Nuvio plugin list. Each plugin runs locked down: it cannot read your files, start programs or reach your home network. It can still contact websites, which see your internet address. Only add lists you trust.</p>
+<form id="add"><input type="url" id="url" required placeholder="https://…/manifest.json" aria-label="Plugin list address"><button>Add</button></form>
+<div id="message" class="small" role="status"></div>
+<div id="lists"></div>
+<script src="configure.js"></script>
+</html>

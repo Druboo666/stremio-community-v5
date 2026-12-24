@@ -18,7 +18,7 @@ enum MyStremio {
         "addon_manager", "addon_soft_disable", "metadata_meta_gate", "discord_presence", "settings_ui",
         "settings_quick_nav", "ui_scale", "api_key_settings", "api_keys_hub", "playback_bootstrap", "stream_cache",
         "playback_api", "seek_buffer", "volume_persist", "player_disable_hold_speed", "track_label_fix",
-        "search_suggestions", "mark_watched", "mpv_settings_bridge", "shortcuts_bridge",
+        "search_suggestions", "mark_watched", "mpv_settings_bridge", "shortcuts_bridge", "nuvio_manager",
     ]
 
     /// What the bundled UI may do on top of the default allow-lists in Settings.
@@ -105,7 +105,7 @@ enum MyStremio {
     private static let afterModules = """
     ['PlayerGlass', 'PlayerLoading', 'HeroLoading', 'PlayerTransparency', 'Playback', 'VolumePersist', 'AudioSync',
      'SubtitleSync', 'LibraryFolders', 'AddonManager', 'AddonSoftDisable', 'MetadataMetaGate', 'SettingsQuickNav',
-     'ApiKeySettings', 'MarkWatched', 'MpvSettingsBridge', 'ShortcutsBridge'
+     'ApiKeySettings', 'MarkWatched', 'MpvSettingsBridge', 'ShortcutsBridge', 'NuvioManager'
     ].map(function(n) { return '__stremioCustom' + n + 'Ensure'; }).concat('__stremioDisableHoldSpeedEnsure')
      .forEach(function(name) {
       try { if (typeof window[name] === 'function') window[name](); }

@@ -35,7 +35,7 @@ case "${ARCH:-native}" in
 esac
 LABEL=$([ ${#ARCHS[@]} -gt 1 ] && echo universal || echo "${ARCHS[0]}")
 
-for f in vendor/mpv-libs/libmpv.2.dylib vendor/include/mpv/client.h vendor/node/node vendor/server.js; do
+for f in vendor/mpv-libs/libmpv.2.dylib vendor/include/mpv/client.h vendor/node/node vendor/server.js vendor/nuvio/node_modules; do
   [ -e "$f" ] || { echo "Missing $f - run ./fetch-deps.sh first"; exit 1; }
 done
 
@@ -86,6 +86,9 @@ bsdtar -xf "$ROOT/utils/mpv/Default Portable Config.7z" -C "$APP/Contents/Resour
 # MyStremio interface, plugins and its mpv scripts. notify_skip replaces the default skip-intro script.
 rsync -a --exclude portable_config Resources/mystremio "$APP/Contents/Resources/"
 rsync -a Resources/mystremio/portable_config "$APP/Contents/Resources/"
+# The Nuvio add-on server and the libraries its plugins may use.
+rsync -a --exclude "package*.json" Resources/nuvio "$APP/Contents/Resources/"
+rsync -a vendor/nuvio/node_modules "$APP/Contents/Resources/nuvio/"
 CONFIG="$APP/Contents/Resources/portable_config"
 rm -f "$CONFIG/scripts/skip-intro.lua"
 # Picture plugin dimmer: mpv's embedded renderer has no shader parameters, so one file per step.

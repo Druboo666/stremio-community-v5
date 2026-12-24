@@ -217,6 +217,31 @@ check((object("imdb-suggest", ["query": " ? "])["d"] as? [Any])?.isEmpty == true
 check(object("aniskip-resolve-mal-kitsu")["malId"] is NSNull && object("aniskip-resolve-mal-jikan")["malId"] is NSNull && object("aniskip-resolve-mal-kitsu-title")["malId"] is NSNull, "empty lookups")
 check(JSON.uint("99999999999999999999") == nil && JSON.uint(-1) == nil && JSON.uint(true) == nil && JSON.uint(1e300) == nil, "huge numbers")
 
+// MARK: Default config files
+do {
+    let fm = FileManager.default, base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let src = base.appendingPathComponent("src"), dst = base.appendingPathComponent("dst")
+    defer { try? fm.removeItem(at: base) }
+    func put(_ root: URL, _ name: String, _ text: String) {
+        let url = root.appendingPathComponent(name)
+        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(text.utf8).write(to: url)
+    }
+    func get(_ name: String) -> String? { try? String(contentsOf: dst.appendingPathComponent(name), encoding: .utf8) }
+    put(dst, "old.conf", "from an earlier version")
+    for f in ["scripts/a.lua", "scripts/b.lua", "old.conf"] { put(src, f, "1") }
+    Paths.installDefaults(from: src, to: dst)
+    check(get("scripts/a.lua") == "1" && get("old.conf") == "from an earlier version", "missing files added, unknown ones kept")
+    put(dst, "scripts/b.lua", "mine")
+    for f in ["scripts/a.lua", "scripts/b.lua", "old.conf", "new.lua"] { put(src, f, "2") }
+    Paths.installDefaults(from: src, to: dst)
+    check(get("scripts/a.lua") == "2" && get("new.lua") == "2", "unchanged files are updated")
+    check(get("scripts/b.lua") == "mine" && get("old.conf") == "from an earlier version", "edited files are kept")
+    put(src, "scripts/b.lua", "3")
+    Paths.installDefaults(from: src, to: dst)
+    check(get("scripts/b.lua") == "mine", "edited files are kept later too")
+}
+
 if CommandLine.arguments.contains("online") {
     let film = object("get-title-ratings", ["imdbId": "tt0111161", "type": "movie"])
     print("film:", JSON.string(film))

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum AppInfo {
@@ -42,22 +43,37 @@ enum Paths {
 
     static var resources: URL { Bundle.main.resourceURL! }
 
-    /// Copies bundled default mpv config files that the user does not have yet.
-    /// Existing files are never overwritten, so user edits survive updates.
     static func installDefaultConfig() {
-        let src = resources.appendingPathComponent("portable_config", isDirectory: true)
-        guard let walker = fm.enumerator(at: src, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
-        for case let file as URL in walker {
-            let rel = file.path.dropFirst(src.path.count).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            let dst = portableConfig.appendingPathComponent(rel)
-            if (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+        installDefaults(from: resources.appendingPathComponent("portable_config", isDirectory: true), to: portableConfig)
+        try? fm.createDirectory(at: webmods, withIntermediateDirectories: true)
+    }
+
+    /// Copies bundled files that the user does not have yet, and updates the ones the user never changed.
+    /// .installed.json holds the checksum of each file as it was installed. Edited files stay as they are.
+    static func installDefaults(from src: URL, to root: URL) {
+        let recordFile = root.appendingPathComponent(".installed.json")
+        let old = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: recordFile))) ?? [:]
+        var record = old
+        func sum(_ url: URL) -> String? {
+            (try? Data(contentsOf: url)).map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
+        }
+        for rel in (try? fm.subpathsOfDirectory(atPath: src.path)) ?? [] {
+            let file = src.appendingPathComponent(rel), dst = root.appendingPathComponent(rel)
+            var isDirectory: ObjCBool = false
+            if fm.fileExists(atPath: file.path, isDirectory: &isDirectory), isDirectory.boolValue {
                 try? fm.createDirectory(at: dst, withIntermediateDirectories: true)
-            } else if !fm.fileExists(atPath: dst.path) {
-                try? fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? fm.copyItem(at: file, to: dst)
+            } else if let new = sum(file) {
+                let current = sum(dst)
+                if current != new {
+                    // A file that exists but cannot be read, or that the user changed, is left alone.
+                    if fm.fileExists(atPath: dst.path), current == nil || current != old[rel] { continue }
+                    try? fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    guard let data = try? Data(contentsOf: file), (try? data.write(to: dst, options: .atomic)) != nil else { continue }
+                }
+                record[rel] = new
             }
         }
-        try? fm.createDirectory(at: webmods, withIntermediateDirectories: true)
+        if record != old, let data = try? JSONEncoder().encode(record) { try? data.write(to: recordFile, options: .atomic) }
     }
 }
 

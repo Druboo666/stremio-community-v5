@@ -86,6 +86,20 @@ final class StreamingServer {
         }
     }
 
+    /// Starts the server again if it no longer answers (requested by the player after failures).
+    func recover() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            if httpReachable(Self.url, timeout: 2) { return }
+            DispatchQueue.main.async {
+                guard let self, !self.stopping else { return }
+                Log.info("[NODE]: Not answering, restarting on request")
+                self.restarts = 0
+                // The exit handler launches a new one.
+                if let p = self.process, p.isRunning { p.terminate() } else { self.launch() }
+            }
+        }
+    }
+
     func stop() {
         stopping = true
         guard let p = process, p.isRunning else { return }

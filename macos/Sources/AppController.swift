@@ -10,6 +10,9 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
     let updater = Updater()
     let sleepGuard = SleepGuard()
     lazy var bridge = ShellBridge(origin: webui.origin)
+    /// Set while the bundled MyStremio UI is in use.
+    private var customAPI: CustomAPI?
+    private var wasHidden = false
     var window: MainWindowController!
 
     private var statusItem: NSStatusItem?
@@ -41,6 +44,8 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         mpv.onEvent = { [weak self] name, data in self?.bridge.send(name, data) }
         mpv.onPropertyChange = { [weak self] name, value in self?.playerPropertyChanged(name, value) }
 
+        useSelectedUI()
+
         do {
             try webui.start()
         } catch {
@@ -48,8 +53,15 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
             return
         }
 
-        window = MainWindowController(mpv: mpv, bridge: bridge, homeURL: webui.origin, settings: settings)
+        window = MainWindowController(mpv: mpv, bridge: bridge, homeURL: webui.origin, settings: settings) { [unowned self] in pageScripts() }
         window.delegate = self
+        // macOS stops drawing a covered window and mpv counts those frames as dropped, so tell scripts about it.
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
+                                               object: window.window, queue: .main) { [weak self] note in
+            guard let visible = (note.object as? NSWindow)?.occlusionState.contains(.visible) else { return }
+            self?.mpv.setProperty("user-data/window-hidden", visible ? "no" : "yes")
+        }
+        if let customAPI { window.setZoom(percent: customAPI.store.uiScale()) }
         bridge.onEvent = { [weak self] ev, args in self?.handleEvent(ev, args) }
         bridge.onNative = { [weak self] msg in self?.handleNative(msg) }
 
@@ -59,21 +71,28 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         window.showWindow()
 
         if ProcessInfo.processInfo.environment["STREMIO_NO_SERVER"] != "1" {
-            server.onStarted = { [weak self] in self?.bridge.enqueue("ServerStarted", ["type": "ServerStarted"]) }
+            server.onStarted = { [weak self] in
+                guard let self else { return }
+                if customAPI != nil {
+                    bridge.enqueue("mystremio-streaming-server-ready", NSNull())
+                } else {
+                    bridge.enqueue("ServerStarted", ["type": "ServerStarted"])
+                }
+            }
             server.start()
         }
         if settings.autoUpdate { startAutomaticUpdates() }
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
-            self.webui.chooseUpstream()
+            if self.webui.localRoot == nil { self.webui.chooseUpstream() }
             self.fetchWhitelist()
             DispatchQueue.main.async { self.window.loadHome() }
         }
 
         // Never leave the user staring at the splash forever.
         DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
-            guard let self, !self.bridge.isReady else { return }
+            guard let self, !self.window.splash.isHidden else { return }
             Log.error("[APP]: app-ready not received after 45s, hiding splash")
             self.window.splash.dismiss()
         }
@@ -113,13 +132,70 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         NSApp.terminate(nil)
     }
 
+    // MARK: Web UI selection
+
+    /// Bundled MyStremio UI, or the hosted one. Called at start and from the menu.
+    private func useSelectedUI() {
+        let bundled = settings.myStremioUI && MyStremio.isBundled
+        if !bundled {
+            customAPI = nil
+        } else if customAPI == nil {
+            let api = CustomAPI(root: MyStremio.data, bundled: MyStremio.bundle,
+                                shaders: Paths.portableConfig.appendingPathComponent("shaders", isDirectory: true))
+            api.onUIScale = { [weak self] in self?.window?.setZoom(percent: $0) }
+            api.onTogglePiP = { [weak self] in self?.togglePiP(nil); return self?.window.isPiP ?? false }
+            api.onPowerAction = { [weak self] in PowerAction.run($0, window: self?.window.window) }
+            api.onRecoverServer = { [weak self] in self?.server.recover() }
+            api.onDiscordUpdate = { [weak self] in self?.discord.update($0); return nil }
+            api.onDiscordClear = { [weak self] in self?.discord.clear() }
+            customAPI = api
+        }
+        bridge.customAPI = customAPI
+        mpv.detailedEndEvents = bundled
+        webui.localRoot = bundled ? MyStremio.webui : nil
+        Log.info("[WEBUI]: \(bundled ? "Bundled MyStremio interface" : "Hosted interface")")
+    }
+
+    private func pageScripts() -> [String] {
+        let origin = webui.originString
+        let base = customAPI.map { MyStremio.scripts(origin: origin, store: $0.store) }
+            ?? [Scripts.webviewShim(origin: origin), Scripts.execShell(origin: origin), Scripts.keydown, Scripts.fullscreenPolyfill]
+        return base + MainWindowController.webmodScripts()
+    }
+
+    @objc func toggleMyStremioUI(_ sender: Any?) {
+        settings.myStremioUI.toggle()
+        settings.save()
+        mpv.command(["stop"])
+        useSelectedUI()
+        window.setZoom(percent: customAPI?.store.uiScale() ?? 100)
+        bridge.reset()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            if self.webui.localRoot == nil { self.webui.chooseUpstream() }
+            DispatchQueue.main.async { self.window.loadHome() }
+        }
+    }
+
+    private func commandAllowed(_ args: [String]) -> Bool {
+        let name = args.first?.lowercased() ?? ""
+        if settings.mpvCommandAllowlist.contains(name) { return true }
+        guard customAPI != nil, MyStremio.commands.contains(name) else { return false }
+        // change-list could otherwise reach any list option.
+        return name != "change-list" || args.dropFirst().first == "glsl-shaders"
+    }
+
+    private func propertyAllowed(_ name: String) -> Bool {
+        settings.mpvSetPropAllowlist.contains(name) || customAPI != nil && MyStremio.properties.contains(name)
+    }
+
     // MARK: Events from the web UI (port of HandleEvent)
 
     private func handleEvent(_ ev: String, _ args: [String]) {
         switch ev {
         case "mpv-command":
             let name = args.first?.lowercased() ?? ""
-            guard settings.mpvCommandAllowlist.contains(name) else {
+            guard commandAllowed(args) else {
                 let full = args.joined(separator: " ")
                 Log.error("[SECURITY]: BLOCKED mpv-command => \(full)")
                 bridge.send("MpvCommandBlocked", ["type": "MpvCommandBlocked", "command": name, "full": full])
@@ -137,7 +213,7 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
 
         case "mpv-set-prop":
             let prop = args.first?.lowercased() ?? ""
-            guard settings.mpvSetPropAllowlist.contains(prop) else {
+            guard propertyAllowed(prop) else {
                 let val = args.count > 1 ? args[1] : ""
                 Log.error("[SECURITY]: BLOCKED mpv-set-prop => \(prop) = \(val)")
                 bridge.send("MpvSetPropBlocked", ["type": "MpvSetPropBlocked", "prop": prop, "value": val])
@@ -154,8 +230,38 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         case "app-ready":
             Log.info("[APP]: Web UI ready")
             loadAttempts = 0
-            window.splash.dismiss()
+            if customAPI == nil {
+                window.splash.dismiss()
+            } else {
+                // The splash stays until plugins and theme are in place (mystremio-ui-ready).
+                bridge.send("win-visibility-changed", visibility(fullscreen: window.isFullscreen))
+            }
             bridge.markReady()
+
+        case "mystremio-ui-ready":
+            window.splash.dismiss()
+
+        case "win-set-visibility":
+            let on = JSON.parse(Data((args.first ?? "").utf8)) as? [String: Any]
+            if let on = JSON.bool(on?["fullscreen"]) {
+                if on && window.isPiP { togglePiP(nil) }
+                window.setFullscreen(on)
+            }
+
+        case "win-focus":
+            window.showWindow()
+
+        case "win-minimize":
+            window.window?.miniaturize(nil)
+
+        case "win-maximize":
+            window.window?.zoom(nil)
+
+        case "win-close":
+            window.window?.performClose(nil)
+
+        case "win-set-borderless", "webview-set-background", "mpv-set-gpu-video-processing":
+            break // The web view is always transparent and macOS draws the frame.
 
         case "app-error":
             if args.first == "shellComm" { scheduleRetry() }
@@ -227,6 +333,10 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         }
     }
 
+    private func visibility(fullscreen: Bool) -> [String: Any] {
+        ["visible": true, "visibility": fullscreen ? 5 : 1, "isFullscreen": fullscreen]
+    }
+
     private func refresh(all: Bool) {
         bridge.reset()
         if all { webui.clearCache() }
@@ -269,8 +379,9 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         let path = url.path
         if subtitleExtensions.contains(url.pathExtension.lowercased()) {
             mpv.command(["sub-add", path, "select", url.lastPathComponent + " External", "Other Tracks"])
+            if customAPI != nil { return }
             bridge.send("SubtitleDropped", ["type": "SubtitleDropped", "path": url.absoluteString])
-        } else if url.pathExtension.lowercased() == "torrent" {
+        } else if url.pathExtension.lowercased() == "torrent" || customAPI != nil {
             openIncoming(url)
         } else {
             // Stremio core needs a URL; Windows paths ("C:\...") happen to parse as one.
@@ -280,7 +391,20 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
 
     func handleOpenURL(_ url: URL) { openIncoming(url) }
 
+    func windowDidShow() {
+        guard wasHidden, customAPI != nil else { return }
+        wasHidden = false
+        bridge.send("win-state-changed", ["state": 8])
+        bridge.send("mystremio-window-resumed", NSNull())
+    }
+
+    func windowFullscreenChanged(_ on: Bool) {
+        if customAPI != nil { bridge.send("win-visibility-changed", visibility(fullscreen: on)) }
+    }
+
     func windowWillHide() {
+        wasHidden = true
+        if customAPI != nil { bridge.send("win-state-changed", ["state": 9]) }
         if settings.pauseOnMinimize { mpv.pause() }
     }
 
@@ -293,6 +417,7 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
     /// Port of the WM_COPYDATA handler: files, stremio:// and magnet: links.
     private func openIncoming(_ url: URL) {
         Log.info("[APP]: Open \(url.absoluteString)")
+        if customAPI != nil { return openInMyStremio(url) }
         if url.isFileURL {
             if url.pathExtension.lowercased() == "torrent" {
                 guard let data = try? Data(contentsOf: url) else {
@@ -312,6 +437,31 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
             bridge.enqueue("AddonInstall", ["type": "AddonInstall", "path": s])
         } else if s.hasPrefix("magnet:") {
             bridge.enqueue("OpenTorrent", ["type": "OpenTorrent", "magnet": s])
+        }
+    }
+
+    private func openInMyStremio(_ url: URL) {
+        guard bridge.isReady else {
+            // Opened while starting: wait for the page.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self else { return }
+                if self.customAPI != nil { self.openInMyStremio(url) } else { self.openIncoming(url) }
+            }
+            return
+        }
+        let s = url.absoluteString
+        if url.isFileURL, url.pathExtension.lowercased() == "torrent" {
+            guard let data = try? Data(contentsOf: url) else {
+                Log.error("[APP]: Could not read torrent \(url.path)")
+                return
+            }
+            window.webView.evaluateJavaScript(MyStremio.openTorrent([UInt8](data)))
+        } else if url.isFileURL {
+            window.webView.evaluateJavaScript(MyStremio.playFile(url))
+        } else if s.hasPrefix("magnet:") {
+            window.webView.evaluateJavaScript(MyStremio.openTorrent(s))
+        } else {
+            bridge.send("open-media", s)
         }
     }
 
@@ -362,6 +512,10 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         }
         cc.playCommand.addTarget { [weak self] _ in
             self?.mpv.setProperty("pause", "no"); return .success
+        }
+        cc.nextTrackCommand.addTarget { [weak self] _ in
+            guard let self, self.customAPI != nil else { return .commandFailed }
+            self.bridge.send("media-key", "next-track"); return .success
         }
         cc.pauseCommand.addTarget { [weak self] _ in
             self?.mpv.setProperty("pause", "yes"); return .success
@@ -493,6 +647,7 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
             item("Use Dark Theme", #selector(toggleDarkTheme(_:))),
             item("Discord Rich Presence", #selector(toggleDiscord(_:))),
         ]
+        if MyStremio.isBundled { items.insert(item("MyStremio Interface", #selector(toggleMyStremioUI(_:))), at: 0) }
         if updater.isConfigured {
             items.append(item("Check for Updates Automatically", #selector(toggleAutoUpdate(_:))))
         }
@@ -515,7 +670,11 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
             case #selector(togglePauseUnfocused(_:)): item.state = settings.pauseOnLostFocus ? .on : .off
             case #selector(toggleCloseOnExit(_:)): item.state = settings.closeOnExit ? .on : .off
             case #selector(toggleDarkTheme(_:)): item.state = settings.useDarkTheme ? .on : .off
-            case #selector(toggleDiscord(_:)): item.state = settings.discordRPC ? .on : .off
+            case #selector(toggleMyStremioUI(_:)): item.state = settings.myStremioUI ? .on : .off
+            case #selector(toggleDiscord(_:)):
+                // The MyStremio UI has its own Discord setting.
+                item.isHidden = customAPI != nil
+                item.state = settings.discordRPC ? .on : .off
             case #selector(toggleAutoUpdate(_:)): item.state = settings.autoUpdate ? .on : .off
             case #selector(checkForUpdates(_:)):
                 item.title = updater.readyVersion.map { "Install Update \($0)…" } ?? "Check for Updates…"

@@ -111,5 +111,7 @@
             </array>
         </dict>
     </array>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Lets the sleep timer shut down or restart the Mac.</string>
 </dict>
 </plist>

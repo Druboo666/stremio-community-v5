@@ -9,6 +9,9 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
     /// Internal messages from our injected scripts (fullscreen, back button).
     var onNative: (([String: Any]) -> Void)?
 
+    /// Set for the bundled MyStremio UI, which speaks a newer form of the protocol.
+    var customAPI: CustomAPI?
+
     private let trustedOrigin: (host: String, port: Int)
     private var nextId = 1
     private(set) var isReady = false
@@ -33,12 +36,25 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
 
     private func handleInbound(_ text: String) {
         Log.debug("[JS -> NATIVE]: \(text)")
-        guard let obj = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else {
+        let parsed = JSON.parse(Data(text.utf8))
+        if customAPI != nil, let list = parsed as? [Any] { return dispatch(list) }
+        guard let obj = parsed as? [String: Any] else {
             Log.info("[BRIDGE]: Unparseable message")
+            return
+        }
+        if let customAPI, JSON.bool(obj["stremioCustom"]) == true {
+            customAPI.handle(obj) { reply in DispatchQueue.main.async { self.post(reply) } }
             return
         }
         let type = obj["type"] as? Int ?? 0
 
+        if type == 3, customAPI != nil {
+            post(["id": 0, "object": "transport", "type": 3, "data": ["transport": [
+                "properties": [[Any](), ["", "shellVersion", "", AppInfo.version]],
+                "signals": [Any](), "methods": [["onEvent", ""]],
+            ]]])
+            return
+        }
         if type == 3 {
             // Init: describe the "transport" object like QWebChannel does.
             let transport: [String: Any] = [
@@ -54,9 +70,15 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             return
         }
 
-        guard type == 6, let method = obj["method"] as? String,
-              method == "handleInboundJSON" || method == "onEvent" else { return }
-        guard let args = obj["args"] as? [Any], !args.isEmpty else {
+        if customAPI == nil {
+            guard type == 6, let method = obj["method"] as? String,
+                  method == "handleInboundJSON" || method == "onEvent" else { return }
+        }
+        dispatch(obj["args"] as? [Any] ?? [])
+    }
+
+    private func dispatch(_ args: [Any]) {
+        guard !args.isEmpty else {
             Log.info("[BRIDGE]: invokeMethod without args")
             return
         }

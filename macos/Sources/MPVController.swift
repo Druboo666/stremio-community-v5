@@ -11,6 +11,9 @@ final class MPVController {
     /// Raw property changes, for native features (media keys, Discord).
     var onPropertyChange: ((String, Any) -> Void)?
 
+    /// The bundled UI wants the real end reason and an error object.
+    var detailedEndEvents = false
+
     var currentVolume = 50
     private var initialSet = false
 
@@ -146,7 +149,9 @@ final class MPVController {
 
             case MPV_EVENT_END_FILE:
                 guard let ef = ev.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee else { break }
-                if ef.reason == MPV_END_FILE_REASON_EOF {
+                if detailedEndEvents {
+                    onEvent?("mpv-event-ended", Self.endEvent(ef))
+                } else if ef.reason == MPV_END_FILE_REASON_EOF {
                     onEvent?("mpv-event-ended", ["type": "mpv-event-ended", "reason": "quit"])
                 } else if ef.reason == MPV_END_FILE_REASON_ERROR {
                     var msg = String(cString: mpv_error_string(ef.error))
@@ -172,6 +177,20 @@ final class MPVController {
             default:
                 break
             }
+        }
+    }
+
+    private static func endEvent(_ ef: mpv_event_end_file) -> [String: Any] {
+        switch ef.reason {
+        case MPV_END_FILE_REASON_EOF: return ["reason": "eof"]
+        case MPV_END_FILE_REASON_STOP: return ["reason": "stop"]
+        case MPV_END_FILE_REASON_QUIT: return ["reason": "quit"]
+        case MPV_END_FILE_REASON_REDIRECT: return ["reason": "redirect"]
+        case MPV_END_FILE_REASON_ERROR:
+            let message = String(cString: mpv_error_string(ef.error))
+            Log.error("[MPV]: \(message)")
+            return ["reason": "error", "error": ["message": message, "critical": true] as [String: Any]]
+        default: return ["reason": "other"]
         }
     }
 

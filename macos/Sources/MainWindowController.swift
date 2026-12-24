@@ -79,6 +79,8 @@ protocol MainWindowDelegate: AnyObject {
     func handleOpenURL(_ url: URL)
     func windowWillHide()
     func windowDidLoseFocus()
+    func windowDidShow()
+    func windowFullscreenChanged(_ on: Bool)
     func webContentFailed()
 }
 
@@ -88,12 +90,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     let splash = SplashView()
     weak var delegate: MainWindowDelegate?
     private let homeURL: URL
+    private let scripts: () -> [String]
     private var lastMouseDown: NSEvent?
     private var mouseMonitor: Any?
     private(set) var isPiP = false
     private var preferredLevel: NSWindow.Level = .normal
 
-    init(mpv: MPVController, bridge: ShellBridge, homeURL: URL, settings: Settings) {
+    init(mpv: MPVController, bridge: ShellBridge, homeURL: URL, settings: Settings, scripts: @escaping () -> [String]) {
+        self.scripts = scripts
         self.homeURL = homeURL
         videoView = VideoView(mpv: mpv)
 
@@ -101,12 +105,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         let ucc = WKUserContentController()
         ucc.add(bridge, name: "stremioShell")
         ucc.add(bridge, name: "stremioNative")
-        let origin = String(homeURL.absoluteString.dropLast())
-        let debugScripts = AppInfo.debug ? [Scripts.consoleForwarder] : []
-        for src in debugScripts + [Scripts.webviewShim(origin: origin), Scripts.execShell(origin: origin),
-                                   Scripts.keydown, Scripts.fullscreenPolyfill] + Self.webmodScripts() {
-            ucc.addUserScript(WKUserScript(source: src, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
         config.userContentController = ucc
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -164,7 +162,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     required init?(coder: NSCoder) { fatalError("unused") }
 
     /// Port of SetupWebMods: every .css/.js under portable_config/webmods, sorted.
-    private static func webmodScripts() -> [String] {
+    static func webmodScripts() -> [String] {
         let root = Paths.webmods
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return [] }
         var css = [URL](), js = [URL]()
@@ -191,6 +189,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         }
         return out
     }
+
+    /// Rebuilt before each load of the web UI, because some scripts carry saved settings.
+    private func installScripts() {
+        let ucc = webView.configuration.userContentController
+        ucc.removeAllUserScripts()
+        for src in (AppInfo.debug ? [Scripts.consoleForwarder] : []) + scripts() {
+            ucc.addUserScript(WKUserScript(source: src, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+
+    func setZoom(percent: Int) { webView.pageZoom = CGFloat(percent) / 100 }
 
     func loadHome() {
         webView.load(URLRequest(url: homeURL))
@@ -265,14 +274,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 
     func windowDidMiniaturize(_ notification: Notification) { delegate?.windowWillHide() }
     func windowDidResignKey(_ notification: Notification) { delegate?.windowDidLoseFocus() }
-    func windowDidBecomeKey(_ notification: Notification) { window?.makeFirstResponder(webView) }
+    func windowDidBecomeKey(_ notification: Notification) {
+        window?.makeFirstResponder(webView)
+        delegate?.windowDidShow()
+    }
 
     func windowDidEnterFullScreen(_ notification: Notification) {
         webView.evaluateJavaScript("window.__stremioShellSetFullscreen && window.__stremioShellSetFullscreen(true)")
+        delegate?.windowFullscreenChanged(true)
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
         webView.evaluateJavaScript("window.__stremioShellSetFullscreen && window.__stremioShellSetFullscreen(false)")
+        delegate?.windowFullscreenChanged(false)
     }
 
     // MARK: Navigation (port of NavigationStarting / NewWindowRequested)
@@ -298,6 +312,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             return decisionHandler(.allow)
         }
         if delegate?.shouldAllowNavigation(to: url) ?? true {
+            if url.absoluteString.hasPrefix(homeURL.absoluteString) { installScripts() }
             decisionHandler(.allow)
         } else {
             decisionHandler(.cancel)

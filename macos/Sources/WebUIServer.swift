@@ -21,6 +21,9 @@ final class WebUIServer {
     var originString: String { "http://127.0.0.1:\(Self.port)" }
     private(set) var upstream: URL = WebUIServer.upstreams[0]
 
+    /// When set, the UI is served from this folder instead of an upstream site.
+    var localRoot: URL?
+
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "webui.server", attributes: .concurrent)
     private let session: URLSession = {
@@ -105,10 +108,16 @@ final class WebUIServer {
         guard method == "GET" || method == "HEAD" else {
             return respond(conn, 405, "text/plain", Data("Method Not Allowed".utf8))
         }
+        let headOnly = method == "HEAD"
+        if let localRoot {
+            guard let file = Self.localFile(localRoot, path), let body = try? Data(contentsOf: file) else {
+                return respond(conn, 404, "text/plain", Data("Not Found".utf8))
+            }
+            return respond(conn, 200, Self.mimeType(file), body, headOnly: headOnly)
+        }
         guard let target = resolve(path) else {
             return respond(conn, 404, "text/plain", Data("Not Found".utf8))
         }
-        let headOnly = method == "HEAD"
         let cachePath = cacheFile(upstream, path: path)
 
         session.dataTask(with: URLRequest(url: target)) { [weak self] data, resp, err in
@@ -125,6 +134,36 @@ final class WebUIServer {
                 self.respond(conn, 502, "text/plain", Data("Upstream unavailable".utf8), headOnly: headOnly)
             }
         }.resume()
+    }
+
+    /// The file for a request path, or nil if it does not exist or lies outside the folder.
+    static func localFile(_ root: URL, _ path: String) -> URL? {
+        let clean = path.prefix { $0 != "?" && $0 != "#" }
+        guard let name = String(clean).removingPercentEncoding, name.hasPrefix("/"), !name.contains("\0") else { return nil }
+        let base = root.resolvingSymlinksInPath()
+        let file = base.appendingPathComponent(name == "/" ? "index.html" : String(name.dropFirst())).resolvingSymlinksInPath()
+        guard file.path.hasPrefix(base.path + "/"),
+              (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+        return file
+    }
+
+    private static func mimeType(_ file: URL) -> String {
+        switch file.pathExtension.lowercased() {
+        case "html": return "text/html; charset=utf-8"
+        case "js": return "text/javascript; charset=utf-8"
+        case "css": return "text/css; charset=utf-8"
+        case "json", "map": return "application/json"
+        case "wasm": return "application/wasm"
+        case "svg": return "image/svg+xml"
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "webp": return "image/webp"
+        case "ico": return "image/x-icon"
+        case "woff": return "font/woff"
+        case "woff2": return "font/woff2"
+        case "ttf": return "font/ttf"
+        default: return "application/octet-stream"
+        }
     }
 
     /// Maps a request path onto the upstream, refusing anything that would leave its host.

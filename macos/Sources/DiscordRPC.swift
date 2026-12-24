@@ -3,7 +3,9 @@ import Foundation
 /// Minimal Discord Rich Presence client over Discord's local IPC socket
 /// ($TMPDIR/discord-ipc-N), replacing the discord-rpc library used on Windows.
 final class DiscordRPC {
-    private static let clientID = "1361448446862692492"
+    private static let defaultClientID = "1361448446862692492"
+    private static let myStremioClientID = "997798118185771059"
+    private var clientID = DiscordRPC.defaultClientID
     private let queue = DispatchQueue(label: "discord.rpc")
     private var fd: Int32 = -1
 
@@ -66,6 +68,45 @@ final class DiscordRPC {
         setActivity(activity)
     }
 
+    /// Presence from the MyStremio UI, which has its own on/off setting.
+    func update(_ p: [String: Any]) {
+        func text(_ key: String) -> String { p[key] as? String ?? "" }
+        let id = text("appId").isEmpty ? Self.myStremioClientID : text("appId")
+        queue.async { [self] in
+            if id != clientID { disconnect(); clientID = id }
+        }
+        let title = text("title").isEmpty ? "MyStremio" : text("title"), subtitle = text("subtitle")
+        var act: [String: Any] = ["type": 3, "status_display_type": 2, "name": "MyStremio",
+                                  "assets": ["large_image": "stremio", "large_text": "MyStremio"]]
+        switch p["state"] as? String ?? "menu" {
+        case "player":
+            let paused = JSON.bool(p["paused"]) ?? false
+            act["name"] = title
+            act["details"] = subtitle.isEmpty ? title : subtitle
+            act["state"] = paused ? "Paused" : subtitle.isEmpty ? "Watching" : title
+            if !paused, let elapsed = Self.clock(text("currentTime")) {
+                let start = Int(Date().timeIntervalSince1970) - elapsed
+                var times = ["start": start]
+                if let total = Self.clock(text("duration")), total > 0 { times["end"] = start + total }
+                act["timestamps"] = times
+            }
+        case "idle":
+            act["details"] = "Idle"
+            act["state"] = "Not browsing"
+        default:
+            act["details"] = title
+            act["state"] = subtitle.isEmpty ? "Browsing" : subtitle
+        }
+        setActivity(act)
+    }
+
+    /// "1:02:03" or "62:03" in seconds.
+    static func clock(_ s: String) -> Int? {
+        let parts = s.split(separator: ":").map { UInt16($0.trimmingCharacters(in: .whitespaces)).map(Int.init) }
+        guard (1...3).contains(parts.count), !parts.contains(nil) else { return nil }
+        return parts.reduce(0) { $0 * 60 + $1! }
+    }
+
     private func discover(_ details: String, _ state: String) -> [String: Any] {
         [
             "type": 3,
@@ -119,7 +160,7 @@ final class DiscordRPC {
             }
             if rc != 0 { close(s); continue }
             fd = s
-            if write(op: 0, ["v": 1, "client_id": Self.clientID]) {
+            if write(op: 0, ["v": 1, "client_id": clientID]) {
                 Log.info("[DISCORD]: Connected via \(path)")
                 return true
             }

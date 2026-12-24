@@ -48,7 +48,12 @@ mkdir -p "$OBJ" "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/
 # Thin (or keep) a fat binary for the selected architectures.
 thin() {
   local src="$1" dst="$2"
-  if [ ${#ARCHS[@]} -gt 1 ]; then cp "$src" "$dst"; else lipo "$src" -thin "${ARCHS[0]}" -output "$dst"; fi
+  if [ ${#ARCHS[@]} -gt 1 ] || lipo -info "$src" | grep -q '^Non-fat'; then
+    lipo "$src" -verify_arch "${ARCHS[@]}" || { echo "$src is not built for ${ARCHS[*]} (build-mpv.sh builds for one architecture)"; exit 1; }
+    cp "$src" "$dst"
+  else
+    lipo "$src" -thin "${ARCHS[0]}" -output "$dst"
+  fi
 }
 
 echo "==> Compiling (${ARCHS[*]})"
@@ -78,9 +83,20 @@ cp vendor/server.js "$APP/Contents/Resources/server.js"
 cp Resources/shell-watchdog.js "$APP/Contents/Resources/"
 # Same default mpv config as the Windows build (Anime4K shaders, input.conf, skip-intro).
 bsdtar -xf "$ROOT/utils/mpv/Default Portable Config.7z" -C "$APP/Contents/Resources"
+# MyStremio interface, plugins and its mpv scripts. notify_skip replaces the default skip-intro script.
+rsync -a --exclude portable_config Resources/mystremio "$APP/Contents/Resources/"
+rsync -a Resources/mystremio/portable_config "$APP/Contents/Resources/"
+CONFIG="$APP/Contents/Resources/portable_config"
+rm -f "$CONFIG/scripts/skip-intro.lua"
+# Picture plugin dimmer: mpv's embedded renderer has no shader parameters, so one file per step.
+for d in $(seq 0 5 95); do
+  printf '//!HOOK MAIN\n//!BIND HOOKED\n//!DESC Dim to %d %%\nvec4 hook() {\n    vec4 color = HOOKED_tex(HOOKED_pos);\n    color.rgb *= %d.0 / 100.0;\n    return color;\n}\n' \
+    "$d" "$d" > "$CONFIG/shaders/mystremio-dim-$d.glsl"
+done
 cp "$ROOT/images/stremio.png" "$APP/Contents/Resources/splash.png"
 mkdir -p "$APP/Contents/Resources/licenses"
 cp "$ROOT/LICENSE.md" "$APP/Contents/Resources/licenses/LICENSE.md"
+[ -d vendor/licenses ] && cp vendor/licenses/* "$APP/Contents/Resources/licenses/"
 [ -f vendor/node/LICENSE ] && cp vendor/node/LICENSE "$APP/Contents/Resources/licenses/node-LICENSE"
 
 echo "==> Icon"

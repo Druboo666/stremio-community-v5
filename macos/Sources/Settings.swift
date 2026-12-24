@@ -70,6 +70,8 @@ final class Settings {
     var autoUpdate = true
     var initialVolume = 50
     var alwaysOnTop = false
+    /// Bundled MyStremio interface (plugins, themes) instead of the hosted web UI.
+    var myStremioUI = true
 
     private(set) var mpvCommandAllowlist = Set<String>()
     private(set) var mpvSetPropAllowlist = Set<String>()
@@ -105,6 +107,7 @@ final class Settings {
         discordRPC = bool("General", "DiscordRPC", true)
         autoUpdate = bool("General", "AutoUpdate", true)
         alwaysOnTop = bool("General", "AlwaysOnTop", false)
+        myStremioUI = bool("General", "MyStremioUI", true)
         initialVolume = int("MPV", "InitialVolume", 50)
 
         mpvCommandAllowlist = mergedAllowlist(key: "MpvCommandAllowlist", defaults: Self.defaultCommands)
@@ -138,6 +141,7 @@ final class Settings {
         ini.set("General", "DiscordRPC", discordRPC ? "1" : "0")
         ini.set("General", "AutoUpdate", autoUpdate ? "1" : "0")
         ini.set("General", "AlwaysOnTop", alwaysOnTop ? "1" : "0")
+        ini.set("General", "MyStremioUI", myStremioUI ? "1" : "0")
         ini.set("General", "ThumbFastHeight", String(thumbFastHeight))
         ini.set("MPV", "InitialVolume", String(initialVolume))
         ini.save()

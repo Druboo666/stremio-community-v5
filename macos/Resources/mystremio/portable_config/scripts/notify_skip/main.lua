@@ -25,6 +25,11 @@ local function _blackdetect_safe_to_enable()
     if vf:find('vapoursynth', 1, true) then
         return false, 'vapoursynth-active'
     end
+    -- The filter needs every frame converted on the CPU. In 4K that takes two cores and playback stutters.
+    local w, h = mp.get_property_number('video-params/w', 0), mp.get_property_number('video-params/h', 0)
+    if w * h > 1920 * 1200 then
+        return false, 'large-picture'
+    end
     return true, ''
 end
 
@@ -295,6 +300,7 @@ function init_filter(property, label, name, params)
 end
 
 function set_filter_state(property, label, is_enabled)
+    if is_enabled and label:find('blackdetect', 1, true) and not _blackdetect_safe_to_enable() then return end
     local filters = mp.get_property_native(property) or {}
     for i = #filters, 1, -1 do
         if filters[i].label == label then

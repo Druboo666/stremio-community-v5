@@ -1,0 +1,57 @@
+[
+  {
+    "defaultValue": "",
+    "description": "Get your free API key at themoviedb.org/settings/api",
+    "key": "tmdbApiKey",
+    "label": "TMDB API Key",
+    "placeholder": "Enter your TMDB API key",
+    "type": "input"
+  },
+  {
+    "defaultValue": "",
+    "description": "Get your API key at ratingposterdb.com (https://ratingposterdb.com). Overlay needs a resolvable IMDb/TMDB id on the card; Cinemeta rows need an RPDB-capable addon or Default Poster Manager.",
+    "key": "rpdbApiKey",
+    "label": "RPDB API Key",
+    "placeholder": "Enter your RPDB API key",
+    "type": "input"
+  },
+  {
+    "defaultValue": "",
+    "description": "Ratings (Detail + Meta Hover): Metacritic, Trakt, RT, MC Users and more via MDBList. Without a key: Aggregator + Cinemeta only. Free key: https://mdblist.com/preferences/",
+    "key": "mdblistApiKey",
+    "label": "MDBList API Key (Ratings)",
+    "placeholder": "Enter your MDBList API key",
+    "type": "input"
+  },
+  {
+    "defaultValue": true,
+    "key": "enhancedCast",
+    "label": "Enhanced Cast Section",
+    "type": "toggle"
+  },
+  {
+    "defaultValue": true,
+    "key": "similarTitles",
+    "label": "Similar Titles",
+    "type": "toggle"
+  },
+  {
+    "defaultValue": true,
+    "key": "showCollection",
+    "label": "Show Collection",
+    "type": "toggle"
+  },
+  {
+    "defaultValue": true,
+    "key": "showRatingsOnPosters",
+    "label": "Ratings on Posters",
+    "type": "toggle"
+  },
+  {
+    "defaultValue": true,
+    "description": "Second chip bar on episode pages (season/episode scores). Series scores stay in the title bar.",
+    "key": "showEpisodeRatings",
+    "label": "Episode Ratings",
+    "type": "toggle"
+  }
+]

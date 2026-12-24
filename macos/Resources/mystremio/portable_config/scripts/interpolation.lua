@@ -194,5 +194,6 @@ mp.observe_property('vf', 'native', function(_, vf)
 end)
 mp.register_event('video-reconfig', function() if not active and o.mode ~= 'off' then apply(true) end end)
 -- Tear the chain down before the next video, as Stremio-Kai's svp_cleanup.lua does.
-mp.add_hook('on_unload', 50, function() remove(); quality, too_heavy = o.quality, false end)
+-- One video that an engine cannot handle must not rule it out for the next.
+mp.add_hook('on_unload', 50, function() remove(); quality, too_heavy, failed = o.quality, false, {} end)
 publish()

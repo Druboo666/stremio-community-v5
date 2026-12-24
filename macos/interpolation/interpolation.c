@@ -234,11 +234,14 @@ static VSNode *run_svpflow(VSScript *s, VSNode *source, int64_t num, int64_t den
                  "{block:{overlap:0},main:{search:{coarse:{distance:-6,bad:{sad:2000}},type:2,"
                  "distance:-6}},refine:[{thsad:%d}]}", anime ? 200 : 250);
     } else {
-        int block = vi->width >= 1810 ? 32 : vi->width >= 905 ? 16 : 8;
+        // Overlap is 1/8 or 1/4 of a block (1, 2). The refine step halves both, and the CPU renderer
+        // only takes an even number of pixels after that, so 16 pixel blocks need 1/4. 8 pixel blocks
+        // find the wrong motion more often, also in small videos.
+        int block = vi->width >= 1810 ? 32 : 16, overlap = block == 32 && anime ? 1 : 2;
         snprintf(super, sizeof(super), "{pel:1,scale:{up:2},gpu:%d,full:false,rc:false}", gpu);
         snprintf(analyse, sizeof(analyse),
                  "{block:{w:%d,overlap:%d},main:{search:{coarse:{distance:-10,bad:{sad:1800}},type:2,"
-                 "distance:-10}},refine:[{thsad:%d}]}", block, anime ? 1 : 2, anime ? 220 : 250);
+                 "distance:-10}},refine:[{thsad:%d}]}", block, overlap, anime ? 220 : 250);
     }
     snprintf(smooth, sizeof(smooth),
              "{rate:{num:%lld,den:%lld,abs:true},algo:%d,mask:{area:100,cover:80},scene:{mode:3,blend:%s,"

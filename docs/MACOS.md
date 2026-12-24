@@ -41,6 +41,7 @@ This downloads into `macos/vendor/` (git-ignored):
 - matching **mpv headers**
 - **Node.js** LTS from nodejs.org (both architectures, checksums verified, merged with `lipo`)
 - Stremio's **server.js** from `dl.strem.io`
+- the libraries Nuvio plugins may use, from npm (checksums verified)
 
 ### 2️⃣ **Build**
 
@@ -93,6 +94,7 @@ interface it expects and builds the filter chain itself.
 
 - It runs on the CPU. The GPU mode of open-svpflow gave wrong frames in testing and is not used.
 - If the Mac cannot keep up, quality drops first, then smooth motion stops for that video.
+- Videos with an odd width or height, such as 853x480, play without smooth motion (a limit of mpv's VapourSynth filter).
 - Skipping intros by detecting black frames is off while smooth motion is on.
 - open-svpflow is a young reimplementation of SVPflow, not made by the SVP team.
 
@@ -106,19 +108,39 @@ It needs Python 3.14 or newer, only while building. All downloads are pinned by 
 **Intel only** for now, and the VapourSynth and MVTools binaries need macOS 13 and macOS 15 or newer.
 Without this step the app builds and works, but smooth motion cannot start.
 
+### Nuvio plugins
+
+**Nuvio Plugins** in the navigation bar runs [Nuvio](https://github.com/NuvioMedia) stream plugins as a local
+Stremio add-on, like the Windows version. It is off until you turn it on, and no plugin lists are included:
+
+1. Open **Nuvio Plugins** and press **Turn On**.
+2. Paste the address of a plugin list (`https://…/manifest.json`) and choose the plugins to use.
+3. Press **Install in Stremio**.
+
+Plugins are code from other people, so `Resources/nuvio/` keeps them apart from everything else:
+
+- Every plugin runs in its own process inside a macOS sandbox, without access to files, other programs or the
+  network. It is stopped after 25 seconds.
+- `server.js` fetches web pages for the plugin. It refuses addresses on this Mac and the home network, and
+  checks certificates.
+- The add-on listens on `127.0.0.1:11491` only, and its address contains a secret key, so websites cannot use it.
+  When you are signed in, Stremio saves that address in your account. It does not work on other devices.
+
+The websites a plugin contacts still see your internet address. Plugins can use `fetch`, `axios`, `cheerio` and
+`crypto-js`; those that need other Node modules do not run. The Windows version's workarounds for specific sites
+are not included, so some plugins may find less here.
+
 ### Left out
 
 - **RTX HDR and RTX Video Super Resolution** exist only in NVIDIA's Windows driver (Direct3D 11).
 - **Shaders that need compute support**, since macOS stops at OpenGL 4.1.
 - **Thumbnail previews** (thumbfast) need a separate `mpv` program. Hover timestamps still work.
-- **Nuvio plugins.** That code downloads scraper scripts and runs them with full access to the user's
-  files, and its local endpoints accept requests from any website. Use regular Stremio add-ons instead.
 - Usage analytics in the skip-intro plugin were removed. Skip times are still looked up online.
 
 ### Tests
 
 ```bash
-./test.sh          # plugin API checks
+./test.sh          # plugin API and Nuvio checks, including a plugin that tries to break out
 ./test.sh online   # also calls the real rating and skip services
 ```
 
@@ -134,6 +156,7 @@ Without this step the app builds and works, but smooth motion cannot start.
 | [Anime4K](https://github.com/bloc97/Anime4K) | Shaders | MIT |
 | [mpv-prescalers](https://github.com/bjin/mpv-prescalers) | RAVU and NNEDI3 shaders | LGPL-3.0 |
 | Other shaders (FSRCNNX, FSR, CAS, SSim and more) | Shaders | stated in each file where known |
+| [cheerio](https://github.com/cheeriojs/cheerio), [crypto-js](https://github.com/brix/crypto-js) | Libraries for Nuvio plugins | MIT |
 | [VapourSynth](https://github.com/vapoursynth/vapoursynth) | Filter core | LGPL-2.1 |
 | [MVTools](https://github.com/dubhater/vapoursynth-mvtools) | Motion engine | GPL-2.0 |
 | open-svpflow | Motion engine | Apache-2.0 |

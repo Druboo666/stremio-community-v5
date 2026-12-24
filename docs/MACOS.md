@@ -77,8 +77,9 @@ menu switches back to the hosted Stremio UI. It lives in `macos/Resources/mystre
   in `~/Library/Application Support/Stremio Community/mystremio/`, readable only by your user.
 - **Shortcuts** are listed in **Settings → Shortcuts**.
 
-An existing `portable_config` is never overwritten: only missing files are added. To get the new mpv
-settings and shortcuts after an upgrade, move your old `mpv.conf` and `input.conf` away and restart.
+App updates replace files in `portable_config` that you never changed and leave edited ones alone.
+Files from before this version count as edited: to get the new mpv settings and shortcuts, move your old
+`mpv.conf` and `input.conf` away and restart.
 
 ### Smooth motion (SVP-style)
 
@@ -89,10 +90,14 @@ interface it expects and builds the filter chain itself.
 
 | Engine | Speed on an i7-6700K, doubling the frame rate |
 |---|---|
-| SVPflow (open-svpflow, used first) | about 5x real time at 1080p, 1.7x at 4K 10-bit |
-| MVTools (fallback) | 1.6x to 5x at 1080p depending on quality, too slow for 4K |
+| SVPflow (open-svpflow, used first) | about 5x real time at 1080p, 2.6x at 4K 10-bit |
+| MVTools (fallback) | 1.6x to 5x at 1080p depending on quality, 1.1x to 1.8x at 4K |
 
 - It runs on the CPU. The GPU mode of open-svpflow gave wrong frames in testing and is not used.
+- A message names the engine in use when a video starts, or says why smooth motion is not used.
+- Pictures larger than 2560x1440 are shrunk to fit that size first, because 4K at full size is too slow
+  for this CPU. With smooth motion off they play at full size. To change it, set `work_width` and
+  `work_height` in `portable_config/script-opts/interpolation.conf` (0 = always full size).
 - If the Mac cannot keep up, quality drops first, then smooth motion stops for that video.
 - Videos with an odd width or height, such as 853x480, play without smooth motion (a limit of mpv's VapourSynth filter).
 - Skipping intros by detecting black frames is off while smooth motion is on.

@@ -55,6 +55,94 @@ launch of a downloaded copy needs right-click → **Open**.
 
 ---
 
+## ✨ MyStremio interface
+
+The app bundles the MyStremio interface, on by default. **MyStremio Interface** in the app or menu bar
+menu switches back to the hosted Stremio UI. It lives in `macos/Resources/mystremio/`:
+
+| Folder | Contents |
+|---|---|
+| `webui/` | Patched Stremio Web, served from `http://127.0.0.1:11490` |
+| `modules/` | Interface modules, loaded in the order listed in `Sources/MyStremio.swift` |
+| `plugins/` | Interface, metadata and player plugins, switched in **Settings → MyStremio** |
+| `themes/` | The glass theme |
+| `portable_config/` | mpv config, scripts and shaders |
+
+- **Interface:** glass theme, board hero, hover panel with ratings, library folders, add-on manager
+  (reorder, rename, switch off without uninstalling), search suggestions, interface scale.
+- **Player:** skip intro, picture controls and dimmer, sleep timer, hover timestamps, seek buttons,
+  Anime4K and other shader presets, audio and subtitle filters, tech panel, smooth motion.
+- **API keys** (TMDB, RPDB and others) are optional: **Settings → MyStremio → API Keys**. They are stored
+  in `~/Library/Application Support/Stremio Community/mystremio/`, readable only by your user.
+- **Shortcuts** are listed in **Settings → Shortcuts**.
+
+An existing `portable_config` is never overwritten: only missing files are added. To get the new mpv
+settings and shortcuts after an upgrade, move your old `mpv.conf` and `input.conf` away and restart.
+
+### Smooth motion (SVP-style)
+
+Creates in-between frames so 24-30 fps video plays at 48 or 60 fps, or at the display's rate. It is off
+by default. Turn it on in **Settings → MyStremio → Smooth Motion (SVP)** or with Control+Option+Shift+F10.
+It needs neither the SVP app nor Python: `interpolation/interpolation.c` gives mpv the VapourSynth script
+interface it expects and builds the filter chain itself.
+
+| Engine | Speed on an i7-6700K, doubling the frame rate |
+|---|---|
+| SVPflow (open-svpflow, used first) | about 5x real time at 1080p, 1.7x at 4K 10-bit |
+| MVTools (fallback) | 1.6x to 5x at 1080p depending on quality, too slow for 4K |
+
+- It runs on the CPU. The GPU mode of open-svpflow gave wrong frames in testing and is not used.
+- If the Mac cannot keep up, quality drops first, then smooth motion stops for that video.
+- Skipping intros by detecting black frames is off while smooth motion is on.
+- open-svpflow is a young reimplementation of SVPflow, not made by the SVP team.
+
+It needs an mpv built with VapourSynth. Run this once after `fetch-deps.sh`:
+
+```bash
+PYTHON=/path/to/python3.14 ./build-mpv.sh
+```
+
+It needs Python 3.14 or newer, only while building. All downloads are pinned by checksum. It supports
+**Intel only** for now, and the VapourSynth and MVTools binaries need macOS 13 and macOS 15 or newer.
+Without this step the app builds and works, but smooth motion cannot start.
+
+### Left out
+
+- **RTX HDR and RTX Video Super Resolution** exist only in NVIDIA's Windows driver (Direct3D 11).
+- **Shaders that need compute support**, since macOS stops at OpenGL 4.1.
+- **Thumbnail previews** (thumbfast) need a separate `mpv` program. Hover timestamps still work.
+- **Nuvio plugins.** That code downloads scraper scripts and runs them with full access to the user's
+  files, and its local endpoints accept requests from any website. Use regular Stremio add-ons instead.
+- Usage analytics in the skip-intro plugin were removed. Skip times are still looked up online.
+
+### Tests
+
+```bash
+./test.sh          # plugin API checks
+./test.sh online   # also calls the real rating and skip services
+```
+
+### Credits
+
+| Project | Used for | Licence |
+|---|---|---|
+| MyStremio by xAlphiiJr | Interface modules, plugins, patched web UI, mpv scripts | GPL-2.0 |
+| [Stremio Web](https://github.com/Stremio/stremio-web) | Web UI | GPL-2.0 |
+| [Streamio Glass Theme](https://github.com/Fxy6969/Streamio-Glass-Theme) by Fxy | Theme | none stated |
+| [stremio-enhanced](https://github.com/REVENGE977/stremio-enhanced) | Plugin format, some plugins | MIT |
+| [Stremio-Kai](https://github.com/allecsc/Stremio-Kai) | Design of the interpolation profiles, skip and profile scripts | GPL-3.0 |
+| [Anime4K](https://github.com/bloc97/Anime4K) | Shaders | MIT |
+| [mpv-prescalers](https://github.com/bjin/mpv-prescalers) | RAVU and NNEDI3 shaders | LGPL-3.0 |
+| Other shaders (FSRCNNX, FSR, CAS, SSim and more) | Shaders | stated in each file where known |
+| [VapourSynth](https://github.com/vapoursynth/vapoursynth) | Filter core | LGPL-2.1 |
+| [MVTools](https://github.com/dubhater/vapoursynth-mvtools) | Motion engine | GPL-2.0 |
+| open-svpflow | Motion engine | Apache-2.0 |
+| IntroDB, TheIntroDB, AniSkip | Skip times | online services |
+
+Licences of the bundled libraries are inside the app, under `Contents/Resources/licenses`.
+
+---
+
 ## 🔄 Updates (optional)
 
 The app has a built-in updater that stays **off** unless the build sets an update source:

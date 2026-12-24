@@ -140,6 +140,7 @@
 
 2. 🍎 **macOS**
 - Native app (WKWebView + libmpv), Intel and Apple Silicon, macOS 11+.
+- Bundles the MyStremio interface, plugins, shaders and optional SVP-style smooth motion.
 - Build it yourself: see [docs/MACOS.md](docs/MACOS.md).
 
 3. 🐧 **Linux**

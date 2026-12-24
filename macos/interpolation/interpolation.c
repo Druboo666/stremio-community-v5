@@ -314,6 +314,15 @@ static int build(VSScript *s) {
         vs->setThreadCount((int)option_int(s, "threads", 0, 0, 64), s->core);
         vs->setMaxCacheSize(option_int(s, "cache", 1024, 128, 16384) << 20, s->core);
         VSNode *clip = assume_fps(s, in, snum, sden);
+        // Optional smaller picture to work on. mpv takes the new size from the output.
+        int64_t w = option_int(s, "width", 0, 0, vi->width) & ~1, h = option_int(s, "height", 0, 0, vi->height) & ~1;
+        if (clip && w >= 64 && h >= 64 && (w < vi->width || h < vi->height)) {
+            VSMap *a = args_with("clip", clip);
+            set_int(a, "width", w);
+            set_int(a, "height", h);
+            vs->freeNode(clip);
+            clip = call_node(s, "resize", "Bicubic", a);
+        }
         if (clip) {
             s->out = option_is(s, "engine", "svpflow") ? run_svpflow(s, clip, num, den, fps)
                                                        : run_mvtools(s, clip, num, den);

@@ -13,6 +13,8 @@ local o = {
   quality = 'balanced',
   max_source_fps = 40,  -- 50/60 fps video is smooth already
   max_megapixels = 9,   -- up to 4K
+  work_width = 2560,    -- larger pictures are shrunk to fit this first, 4K is too slow at full size
+  work_height = 1440,
   threads = 0,          -- 0 = all
   cache_mb = 1024,
 }
@@ -23,10 +25,30 @@ local names = { svpflow = 'SVPflow', mvtools = 'MVTools' }
 local order = { 'svpflow', 'mvtools' }
 local last_mode = o.mode ~= 'off' and o.mode or '2x'
 local failed, active, quality = {}, nil, o.quality
-local dropped_before, slow_checks = 0, 0
+local dropped_before, lag_before, slow_checks = 0, 0, 0
 local too_heavy = false  -- stopped for this video
+local announced, announce_timer = false, nil
 
 local function osd(text) mp.osd_message(text, 2.5) end
+
+-- Names the engine once per video, after it had time to fail. `again` repeats it when the user changed something.
+local function announce(again, reason)
+  if announce_timer then announce_timer:kill() end
+  if announced and not again then return end
+  announce_timer = mp.add_periodic_timer(1, function()
+    if mp.get_property_native('core-idle') and not mp.get_property_native('pause') then return end  -- still loading
+    announce_timer:kill()
+    if reason then
+      osd('Smooth motion is not used: ' .. reason)
+    elseif active then
+      osd(('Smooth motion: %s, %s fps'):format(names[active.engine], active.fps)
+        .. (o.engine == 'auto' and failed.svpflow and ' (SVPflow could not start)' or ''))
+    else
+      return
+    end
+    announced = true
+  end)
+end
 
 local function publish()
   local text = 'off'
@@ -73,7 +95,16 @@ local function blocked()
   if not w or not h or (track and (track.image or track.albumart)) then return 'no video' end
   if source <= 1 then return 'unknown frame rate' end
   if source > o.max_source_fps then return 'the video already has a high frame rate' end
+  if w % 2 == 1 or h % 2 == 1 then return ('the video has an odd size (%dx%d)'):format(w, h) end
   if w * h > o.max_megapixels * 1e6 then return 'the picture is too large' end
+end
+
+-- The size to work at, or nil when the picture is small enough already. Both sides stay even.
+local function work_size()
+  local w, h = mp.get_property_number('video-params/w'), mp.get_property_number('video-params/h')
+  local scale = math.min(o.work_width / w, o.work_height / h)
+  if scale >= 1 or scale <= 0 then return end  -- 0 = always full size
+  return math.floor(w * scale / 2 + 0.5) * 2, math.floor(h * scale / 2 + 0.5) * 2
 end
 
 local function pick()
@@ -86,7 +117,7 @@ local function apply(quiet)
   local reason = o.mode ~= 'off' and blocked()
   if o.mode == 'off' or reason then
     remove()
-    if reason and not quiet then osd('Smooth motion is waiting: ' .. reason) end
+    if reason and reason ~= 'no video' then announce(not quiet, reason) elseif announce_timer then announce_timer:kill() end
     return
   end
   local engine = pick()
@@ -99,6 +130,8 @@ local function apply(quiet)
   local profile = mp.get_property_native('user-data/profile-mode/content-kind') == 'anime' and 'anime' or 'film'
   local data = ('engine=%s;num=%d;den=%d;profile=%s;quality=%s;threads=%d;cache=%d')
     :format(engine, num, den, profile, quality, o.threads, o.cache_mb)
+  local w, h = work_size()
+  if w then data = ('%s;width=%d;height=%d'):format(data, w, h) end
   if active and active.data == data then return end
 
   local vf = {}
@@ -112,9 +145,9 @@ local function apply(quiet)
     active, failed[engine] = nil, true
     return apply(quiet)
   end
-  dropped_before, slow_checks = mp.get_property_number('frame-drop-count', 0), 0
+  dropped_before, lag_before, slow_checks = mp.get_property_number('frame-drop-count', 0), 0, 0
   publish()
-  if not quiet then osd(('Smooth motion: %s fps (%s)'):format(active.fps, names[engine])) end
+  announce(not quiet)
 end
 
 -- A chain that could not start is reported only in the log. Try the other engine, then give up.
@@ -126,16 +159,25 @@ mp.register_event('log-message', function(e)
   mp.add_timeout(0, function() remove(); apply(false) end)
 end)
 
+-- Nothing to judge while paused, hidden, seeking or waiting for a slow stream.
+local function idle()
+  local p = mp.get_property_native
+  return p('user-data/window-hidden') == 'yes' or p('pause') or p('paused-for-cache') or p('seeking')
+    or mp.get_property_number('demuxer-cache-duration', 9) < 0.3
+end
+
 -- Too slow for this Mac: lower the quality first, then stop for this video.
 mp.add_periodic_timer(3, function()
-  if not active or mp.get_property_native('user-data/window-hidden') == 'yes' or mp.get_property_native('pause') or mp.get_property_native('paused-for-cache') or mp.get_property_native('seeking') then
+  local dropped = mp.get_property_number('frame-drop-count', 0)
+  local lag = mp.get_property_number('avsync', 0)  -- above 0 = the picture is behind the sound
+  -- After a start or a seek mpv drops frames until the picture has caught up. That is not being too slow.
+  local catching_up = lag > 0.1 and lag < lag_before - 0.3
+  local behind = not catching_up and (lag > 0.5 or active and (dropped - dropped_before) / 3 > tonumber(active.fps) * 0.25)
+  dropped_before, lag_before = dropped, lag
+  if not active or idle() then
     slow_checks = 0
-    dropped_before = mp.get_property_number('frame-drop-count', 0)
     return
   end
-  local dropped = mp.get_property_number('frame-drop-count', 0)
-  local behind = (dropped - dropped_before) / 3 > tonumber(active.fps) * 0.25 or (mp.get_property_number('avsync') or 0) < -0.5
-  dropped_before = dropped
   slow_checks = behind and slow_checks + 1 or 0
   if slow_checks < 3 then return end
   slow_checks = 0
@@ -180,7 +222,7 @@ end)
 mp.register_script_message('toggle', function() set_mode(o.mode == 'off' and last_mode or 'off') end)
 mp.register_script_message('cycle-engine', function()
   set_engine((active and active.engine or o.engine) == 'mvtools' and 'svpflow' or 'mvtools')
-  osd('Smooth motion engine: ' .. names[o.engine])
+  if not active then osd('Smooth motion engine: ' .. names[o.engine]) end
 end)
 mp.register_script_message('status', status)
 
@@ -195,5 +237,9 @@ end)
 mp.register_event('video-reconfig', function() if not active and o.mode ~= 'off' then apply(true) end end)
 -- Tear the chain down before the next video, as Stremio-Kai's svp_cleanup.lua does.
 -- One video that an engine cannot handle must not rule it out for the next.
-mp.add_hook('on_unload', 50, function() remove(); quality, too_heavy, failed = o.quality, false, {} end)
+mp.add_hook('on_unload', 50, function()
+  remove()
+  quality, too_heavy, failed, announced = o.quality, false, {}, false
+  if announce_timer then announce_timer:kill() end
+end)
 publish()

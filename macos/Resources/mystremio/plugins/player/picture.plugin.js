@@ -1,7 +1,7 @@
 /**
  * @name Picture Settings
  * @description Player picture controls: Dim plus Contrast / Brightness / Gamma / Saturation
- * @version 2.5.1
+ * @version 2.5.2
  * @author MyStremio
  * @category player
  */
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const PLUGIN_VERSION = '2.5.1';
+  const PLUGIN_VERSION = '2.5.2';
   const PLUGIN_REF = 'player/picture.plugin.js';
   const LEGACY_PLUGIN_REF = 'player/brightness.plugin.js';
   const RESET_ICON_PATHS = [
@@ -222,46 +222,29 @@
   }
 
   /**
-   * Keep softsubs out of the picture pipeline (video-only tone via lavfi eq).
+   * Keep softsubs out of the picture pipeline (the tone changes the video only).
    */
   function ensureSubtitlesUnblended() {
     sendMpvSetProp('blend-subtitles', 'no');
   }
 
   /**
-   * Maps absolute mpv-style EQ (−100…100) to lavfi `eq` filter params.
-   * Applied as a named video filter so ASS/OSD softsubs are not dimmed.
-   *
-   * @param {{ brightness: number, contrast: number, gamma: number, saturation: number }} props
-   * @returns {string}
-   */
-  function buildVideoEqFilter(props) {
-    const b = props.brightness / 100;
-    const c = Math.max(0.01, 1 + props.contrast / 100);
-    const g = Math.max(0.1, 1 + props.gamma / 100);
-    const sat = Math.max(0, 1 + props.saturation / 100);
-    return `@mystremio-pic:eq=brightness=${b}:contrast=${c}:gamma=${g}:saturation=${sat}`;
-  }
-
-  /**
-   * Fine EQ via video-only `vf`. Dim is a linear GLSL multiply (phone brightness).
+   * Fine EQ on the GPU through mpv's own properties. Unlike the `eq` video filter it works with
+   * hardware decoding and leaves other video filters (smooth motion) alone; subtitles are not
+   * changed because they are not blended into the video. Dim is a linear GLSL multiply.
    *
    * @param {EqState} [s]
    */
   function applyTone(s) {
     const next = s || state;
     ensureSubtitlesUnblended();
-    sendMpvSetProp('brightness', 0);
-    sendMpvSetProp('contrast', 0);
-    sendMpvSetProp('gamma', 0);
-    sendMpvSetProp('saturation', 0);
     const props = resolveMpvProps(next);
-    const neutral =
-      props.brightness === 0 &&
-      props.contrast === 0 &&
-      props.gamma === 0 &&
-      props.saturation === 0;
-    sendMpvSetProp('vf', neutral ? '' : buildVideoEqFilter(props));
+    sendMpvSetProp('brightness', props.brightness);
+    sendMpvSetProp('contrast', props.contrast);
+    sendMpvSetProp('saturation', props.saturation);
+    // The slider means a gamma of 1 + value / 100; mpv's scale is 8 ^ (value / 100)
+    const gamma = Math.max(0.1, 1 + props.gamma / 100);
+    sendMpvSetProp('gamma', Math.round((100 * Math.log(gamma)) / Math.log(8)));
     applyDimShader(next.dim);
   }
 
@@ -350,7 +333,6 @@
     sendMpvSetProp('contrast', 0);
     sendMpvSetProp('gamma', 0);
     sendMpvSetProp('saturation', 0);
-    sendMpvSetProp('vf', '');
     const composer = ensureGlslComposer();
     composer.layers.dim = [];
     composer.apply();

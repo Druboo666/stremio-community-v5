@@ -1177,7 +1177,7 @@
       if (hadItems) return;
       currentMetas = [];
       activeIndex = -1;
-      root.innerHTML = `<div class="mss-empty">Keine Treffer</div>`;
+      root.innerHTML = `<div class="mss-empty">No results</div>`;
       root.classList.add('open');
       return;
     }

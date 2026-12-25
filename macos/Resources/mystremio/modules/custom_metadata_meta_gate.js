@@ -129,7 +129,7 @@
     const urls = [];
     const seen = new Set();
     const pushBase = (base) => {
-      const normalized = normalizeTransportBase(base);
+      const normalized = normalizeTransportBase(base).replace(/\/+$/, '');
       if (!normalized) return;
       const url = `${normalized}/meta/${kind}/${encodeURIComponent(rawId)}.json`;
       if (seen.has(url)) return;

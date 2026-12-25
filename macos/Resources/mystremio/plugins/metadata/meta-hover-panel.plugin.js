@@ -1985,7 +1985,7 @@
     const loading = document.createElement('div');
     loading.className = 'meta-hover-panel visible';
     loading.id = 'meta-hover-panel-active';
-    loading.innerHTML = '<div class="meta-hover-panel-loading">Lade Infos…</div>';
+    loading.innerHTML = '<div class="meta-hover-panel-loading">Loading…</div>';
     document.body.appendChild(loading);
     positionPanel(loading, panelAnchorRect(anchor));
     activePanel = loading;
@@ -2011,7 +2011,7 @@
     }
     if (!result) {
       if (activePanel) {
-        activePanel.innerHTML = '<div class="meta-hover-panel-loading">Keine Metadaten</div>';
+        activePanel.innerHTML = '<div class="meta-hover-panel-loading">No details found</div>';
         setTimeout(() => {
           if (generation === showGeneration) removePanel();
         }, 1200);

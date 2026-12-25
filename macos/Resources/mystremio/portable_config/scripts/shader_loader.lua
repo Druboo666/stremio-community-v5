@@ -117,6 +117,16 @@ end
 local index = 1
 for i, p in ipairs(PRESETS) do if p.key == 'quality' then index = i end end
 
+-- mpv's deband grain goes wrong on frames that come straight from the hardware decoder: instead of fine
+-- noise it shifts the colour of the whole picture a little, differently on every frame. Smoothing works,
+-- so only the grain is left out there. Frames that went through a filter are fine.
+local grain = mp.get_property('deband-grain')
+local function set_grain()
+  local direct = mp.get_property('video-out-params/pixelformat') == 'videotoolbox'
+  mp.set_property('deband-grain', direct and '0' or grain)
+end
+mp.observe_property('video-out-params/pixelformat', 'string', set_grain)
+
 local function apply(i, silent)
   index = (i - 1) % #PRESETS + 1
   local p, chain = PRESETS[index], {}
@@ -129,6 +139,8 @@ local function apply(i, silent)
     end
   end
   for name, value in pairs(defaults) do mp.set_property(name, p.opts and p.opts[name] or value) end
+  grain = p.opts and p.opts['deband-grain'] or defaults['deband-grain'] or grain
+  set_grain()
   mp.set_property_native('glsl-shaders', chain)
   mp.set_property('user-data/preset-name', p.name)
   if not silent then mp.osd_message('Shader preset: ' .. p.name) end

@@ -16,15 +16,15 @@ enum MyStremio {
         "dead_player_nav", "player_loading", "liquid_glass_nav", "hero_loading", "deep_link",
         "continue_watching_posters", "continue_watching_play", "audio_sync", "subtitle_sync", "library_folders",
         "addon_manager", "addon_soft_disable", "metadata_meta_gate", "discord_presence", "settings_ui",
-        "settings_quick_nav", "ui_scale", "api_key_settings", "api_keys_hub", "playback_bootstrap", "stream_cache",
+        "ui_scale", "api_key_settings", "api_keys_hub", "playback_bootstrap", "stream_cache",
         "playback_api", "seek_buffer", "volume_persist", "player_disable_hold_speed", "track_label_fix",
-        "search_suggestions", "mark_watched", "mpv_settings_bridge", "shortcuts_bridge", "nuvio_manager",
+        "search_suggestions", "mpv_settings_bridge", "nuvio_manager",
     ]
 
     /// What the bundled UI may do on top of the default allow-lists in Settings.
     static let commands: Set<String> = ["seek", "script-message", "keydown", "keyup", "change-list"]
     static let properties: Set<String> = [
-        "keepaspect", "panscan", "sub-ass-override", "cache-secs", "demuxer-readahead-secs", "back-buffer",
+        "sub-ass-override", "cache-secs", "demuxer-readahead-secs", "back-buffer",
         "demuxer-seekable-cache", "demuxer-max-bytes", "glsl-shaders", "glsl-shader-opts", "brightness", "contrast",
         "gamma", "saturation", "vf", "blend-subtitles",
     ]
@@ -32,7 +32,7 @@ enum MyStremio {
     static func scripts(origin: String, store: CustomStore) -> [String] {
         let modules = ["preboot"] + self.modules
         var out = [Scripts.webviewShim(origin: origin), Scripts.keydown, Scripts.fullscreenPolyfill,
-                   guarded(origin, store.restoreScript()), guarded(origin, shell)]
+                   guarded(origin, store.restoreScript()), guarded(origin, shell), guarded(origin, versions)]
         for name in modules {
             let file = "custom_\(name).js"
             guard let js = try? String(contentsOf: bundle.appendingPathComponent("modules/\(file)"), encoding: .utf8) else {
@@ -45,6 +45,12 @@ enum MyStremio {
         }
         out.append(guarded(origin, afterModules))
         return out
+    }
+
+    /// For the version list on the Help page.
+    private static var versions: String {
+        let api = Int(mpv_client_api_version())
+        return "window.__mystremioVersions = \(JSON.string(["mpv": MPVController.version, "libmpv": "\(api >> 16).\(api & 0xffff)"]));"
     }
 
     /// Pages outside the web UI (add-on sites, sign-in) must not see any of this.
@@ -104,8 +110,8 @@ enum MyStremio {
 
     private static let afterModules = """
     ['PlayerGlass', 'PlayerLoading', 'HeroLoading', 'PlayerTransparency', 'Playback', 'VolumePersist', 'AudioSync',
-     'SubtitleSync', 'LibraryFolders', 'AddonManager', 'AddonSoftDisable', 'MetadataMetaGate', 'SettingsQuickNav',
-     'ApiKeySettings', 'MarkWatched', 'MpvSettingsBridge', 'ShortcutsBridge', 'NuvioManager'
+     'SubtitleSync', 'LibraryFolders', 'AddonManager', 'AddonSoftDisable', 'MetadataMetaGate',
+     'ApiKeySettings', 'MpvSettingsBridge', 'NuvioManager'
     ].map(function(n) { return '__stremioCustom' + n + 'Ensure'; }).concat('__stremioDisableHoldSpeedEnsure')
      .forEach(function(name) {
       try { if (typeof window[name] === 'function') window[name](); }

@@ -50,7 +50,7 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
 
         if type == 3, customAPI != nil {
             post(["id": 0, "object": "transport", "type": 3, "data": ["transport": [
-                "properties": [[Any](), ["", "shellVersion", "", AppInfo.version]],
+                "properties": [[Any](), ["", "shellVersion", "", AppInfo.build]],
                 "signals": [Any](), "methods": [["onEvent", ""]],
             ]]])
             return
@@ -60,7 +60,7 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             let transport: [String: Any] = [
                 "properties": [
                     1,
-                    [0, "shellVersion", 0, AppInfo.version],
+                    [0, "shellVersion", 0, AppInfo.build],
                     [0, "BrowserExtensions", 0, [String: Any]()],
                 ],
                 "signals": [[0, "handleInboundJSONSignal"]],

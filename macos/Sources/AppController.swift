@@ -58,10 +58,9 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         window.delegate = self
         // macOS stops drawing a covered window and mpv counts those frames as dropped, so tell scripts about it.
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
-                                               object: window.window, queue: .main) { [weak self] note in
-            guard let visible = (note.object as? NSWindow)?.occlusionState.contains(.visible) else { return }
-            self?.mpv.setProperty("user-data/window-hidden", visible ? "no" : "yes")
-        }
+                                               object: window.window, queue: .main) { [weak self] _ in self?.reportWindowHidden() }
+        // A window that opens behind another one gets no change notification.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.reportWindowHidden() }
         if let customAPI { window.setZoom(percent: customAPI.store.uiScale()) }
         bridge.onEvent = { [weak self] ev, args in self?.handleEvent(ev, args) }
         bridge.onNative = { [weak self] msg in self?.handleNative(msg) }
@@ -715,6 +714,11 @@ final class AppController: NSObject, NSApplicationDelegate, MainWindowDelegate, 
         menu.addItem(quit)
         item.menu = menu
         statusItem = item
+    }
+
+    private func reportWindowHidden() {
+        guard let visible = window.window?.occlusionState.contains(.visible) else { return }
+        mpv.setProperty("user-data/window-hidden", visible ? "no" : "yes")
     }
 
     private func buildMainMenu() {

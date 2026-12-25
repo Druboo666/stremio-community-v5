@@ -6,6 +6,10 @@ enum AppInfo {
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "5.0.0"
     }
+    /// Counts the Mac-only rebuilds too, such as 5.0.22.1.
+    static var build: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? version
+    }
     static let debug = ProcessInfo.processInfo.environment["STREMIO_DEBUG"] == "1"
 }
 

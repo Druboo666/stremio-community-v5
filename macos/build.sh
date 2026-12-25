@@ -20,7 +20,7 @@ cd "$(dirname "$0")"
 ROOT=..
 
 VERSION="${VERSION:-$(sed -n 's/^project(stremio VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")}"
-BUILD_VERSION="${BUILD_VERSION:-$VERSION}"
+BUILD_VERSION="${BUILD_VERSION:-$VERSION.1}"
 UPDATE_FEED_URL="${UPDATE_FEED_URL:-}"
 UPDATE_PUBLIC_KEY="${UPDATE_PUBLIC_KEY:-}"
 APP_NAME="Stremio Community"

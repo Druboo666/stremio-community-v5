@@ -153,7 +153,8 @@ end
 -- A chain that could not start is reported only in the log. Try the other engine, then give up.
 mp.enable_messages('error')
 mp.register_event('log-message', function(e)
-  if not active or not (e.text:find('Script evaluation failed', 1, true) or e.text:find('Could not initialize VapourSynth', 1, true)) then return end
+  if not active or not (e.text:find('Script evaluation failed', 1, true) or e.text:find('initialize VapourSynth', 1, true)
+      or e.text:find('load VapourSynth', 1, true)) then return end
   mp.msg.warn(names[active.engine] .. ' could not start')
   failed[active.engine] = true
   mp.add_timeout(0, function() remove(); apply(false) end)

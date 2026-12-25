@@ -7,10 +7,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-IINA_VERSION="v1.5.0"
-MPV_TAG="v0.41.0"           # mpv version inside that IINA release
+IINA_VERSION="v1.5.2"
+MPV_TAG="v0.42.0"           # the version build-mpv.sh builds; IINA's own is 0.41 with a compatible API
 NODE_MAJOR="22"
-SERVER_VERSION="v4.20.16"
+SERVER_VERSION="v4.23.0"
 
 TMP="$(mktemp -d)"
 trap 'hdiutil detach "$TMP/mnt" -quiet 2>/dev/null || true; rm -rf "$TMP"' EXIT

@@ -82,7 +82,8 @@ final class Settings {
         "pause,time-pos,speed,mute,volume,aid,sid,no-sub-ass,vo,osc," +
         "input-default-bindings,input-vo-keyboard,sub-scale,sub-pos,sub-delay," +
         "sub-color,sub-back-color,sub-border-color,hwdec,hwdec-codecs," +
-        "subs-with-matching-audio,subs-match-os-language,subs-fallback,subs-fallback-forced"
+        "subs-with-matching-audio,subs-match-os-language,subs-fallback,subs-fallback-forced," +
+        "sub-bold,sub-ass-force-margins,audio-delay,force-media-title,audio-spdif,keepaspect,panscan"
 
     private let ini = IniFile(url: Paths.iniFile)
 

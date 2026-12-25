@@ -14,6 +14,9 @@ final class MPVController {
     /// The bundled UI wants the real end reason and an error object.
     var detailedEndEvents = false
 
+    /// The mpv release, such as 0.42.0.
+    private(set) static var version = ""
+
     var currentVolume = 50
     private var initialSet = false
 
@@ -32,6 +35,9 @@ final class MPVController {
         setOption("msg-level", AppInfo.debug ? "all=v" : "all=status")
         setOption("input-media-keys", "no")
         setOption("hwdec", "auto-safe")
+        setOption("volume-max", "200") // the volume slider goes up to 200 %; mpv stops at 130 by default
+        // mpv 0.42 refuses streams with a bad certificate by default. Many small add-ons use one, so keep playing them.
+        setOption("tls-verify", "no")
         mpv_request_log_messages(h, AppInfo.debug ? "v" : "warn")
 
         mpv_set_wakeup_callback(h, { ctx in
@@ -65,8 +71,12 @@ final class MPVController {
         ]
         for (k, v) in props { mpv_set_property_string(h, k, v) }
 
+        if let v = mpv_get_property_string(h, "mpv-version") {
+            Self.version = String(cString: v).replacingOccurrences(of: "mpv v", with: "")
+            mpv_free(v)
+        }
         let api = Int(mpv_client_api_version())
-        Log.info("[MPV]: Initialized (client API \(api >> 16).\(api & 0xffff))")
+        Log.info("[MPV]: Initialized \(Self.version) (client API \(api >> 16).\(api & 0xffff))")
         return true
     }
 

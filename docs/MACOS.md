@@ -63,7 +63,7 @@ menu switches back to the hosted Stremio UI. It lives in `macos/Resources/mystre
 
 | Folder | Contents |
 |---|---|
-| `webui/` | Patched Stremio Web, served from `http://127.0.0.1:11490` |
+| `webui/` | Stremio Web 6 with MyStremio's changes (source: `webui-src/`), served from `http://127.0.0.1:11490` |
 | `modules/` | Interface modules, loaded in the order listed in `Sources/MyStremio.swift` |
 | `plugins/` | Interface, metadata and player plugins, switched in **Settings → MyStremio** |
 | `themes/` | The glass theme |
@@ -106,7 +106,7 @@ interface it expects and builds the filter chain itself.
 It needs an mpv built with VapourSynth. Run this once after `fetch-deps.sh`:
 
 ```bash
-PYTHON=/path/to/python3.14 ./build-mpv.sh
+PYTHON=/path/to/python3 ./build-mpv.sh
 ```
 
 It needs Python 3.14 or newer, only while building. All downloads are pinned by checksum. It supports
@@ -159,6 +159,7 @@ are not included, so some plugins may find less here.
 | [stremio-enhanced](https://github.com/REVENGE977/stremio-enhanced) | Plugin format, some plugins | MIT |
 | [Stremio-Kai](https://github.com/allecsc/Stremio-Kai) | Design of the interpolation profiles, skip and profile scripts | GPL-3.0 |
 | [Anime4K](https://github.com/bloc97/Anime4K) | Shaders | MIT |
+| [libplacebo](https://code.videolan.org/videolan/libplacebo) | Color and scaling library, linked into libmpv | LGPL-2.1 |
 | [mpv-prescalers](https://github.com/bjin/mpv-prescalers) | RAVU and NNEDI3 shaders | LGPL-3.0 |
 | Other shaders (FSRCNNX, FSR, CAS, SSim and more) | Shaders | stated in each file where known |
 | [cheerio](https://github.com/cheeriojs/cheerio), [crypto-js](https://github.com/brix/crypto-js) | Libraries for Nuvio plugins | MIT |
@@ -229,6 +230,8 @@ off **Check for Updates Automatically** (`AutoUpdate=0` in `stremio-settings.ini
   page stays above the mpv layer.
 - **Local files** are passed to the UI as `file://` URLs. A Windows path like `C:\...` parses as a URL
   in Stremio core, but `/Users/...` does not.
+- **Certificates.** mpv 0.42 refuses streams from servers with a bad certificate by default. The app sets
+  `tls-verify=no`, as older mpv versions did, because some add-ons use such servers.
 - **`vo`** is always `libmpv`; `mpv-set-prop vo` from the UI is ignored.
 - **Not supported:** Chrome extensions (uBlock, Stylus, PreMiD). The Windows installer-based updater is
   replaced by the optional updater above. Thumbfast needs

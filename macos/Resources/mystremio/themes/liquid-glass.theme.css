@@ -4345,3 +4345,60 @@ html body #app [class*="updater-banner"] [class*="close"] svg {
     font-size: 0.8rem !important;
     margin: 0.25rem 0 !important;
 }
+
+/* ========================= STREMIO 6 =========================
+   Stremio 6 renamed its colors and rewrote the details page, the menus and
+   Settings. These rules give those parts the same look. A theme picked in
+   Settings > Interface keeps its own colors. */
+html[data-mystremio-default-theme] {
+    --background-color-primary: rgb(20, 20, 20) !important;
+    --background-color-secondary: #1a1a1e !important;
+    --foreground-color-primary: rgba(255, 255, 255, 0.9) !important;
+    --foreground-color-secondary: rgb(202, 196, 208) !important;
+    --surface-background-color: rgba(255, 255, 255, 0.05) !important;
+    --overlay-background-color: rgba(18, 18, 20, 0.7) !important;
+    --modal-background-color: rgb(24, 24, 27) !important;
+}
+
+/* The top bar floats over the page */
+#app [class*="settings-content"] > .pane-kd6Gb {
+    padding-top: calc(var(--horizontal-nav-bar-size, 5.5rem) + 0.75rem) !important;
+}
+
+/* The page already leaves room for the top bar */
+#app .settings-container-_g1tS .pane-kd6Gb .sections-container-ZaZpD {
+    padding-top: 0 !important;
+}
+.multiselect-button-mystremio {
+    border-radius: 2.75rem !important;
+}
+.pane-kd6Gb .toggle-container.checked .toggle {
+    background-color: rgb(34, 179, 101) !important;
+}
+
+/* Glass pills: filters, menus, links and buttons */
+.multiselect-menu-qMdaj,
+.pill-dDgpt,
+.pill-NOEIy,
+.button-obORB,
+.button-Czz6o,
+.group-HhJHU,
+.group-iZSaR,
+.step-lpwzS {
+    background: rgba(70, 70, 70, 0.22) !important;
+    border: 1px solid rgba(255, 255, 255, 0.04) !important;
+    box-shadow:
+        0 4px 16px rgba(0, 0, 0, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.1) !important;
+    backdrop-filter: var(--backdrop-filter) !important;
+}
+.multiselect-menu-qMdaj:hover,
+.pill-dDgpt:hover,
+.pill-NOEIy:hover,
+.button-obORB:hover,
+.button-Czz6o:hover,
+.step-lpwzS:not(.disabled):hover {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+}

@@ -1,0 +1,534 @@
+// MyStremio's own look. The class names are fixed on purpose: MyStremio's scripts
+// and themes use them too.
+
+// Stremio 6 renamed its colors; MyStremio's plugins and themes use the old names.
+:root {
+    --primary-foreground-color: var(--foreground-color-primary);
+    --secondary-foreground-color: var(--foreground-color-secondary);
+    --primary-background-color: var(--background-color-primary);
+    --secondary-background-color: var(--background-color-secondary);
+    --primary-accent-color: var(--accent-color);
+    --secondary-accent-color: var(--action-color);
+    --overlay-color: var(--surface-background-color);
+}
+
+@keyframes hero-progress {
+    from { transform: translateX(-120%); }
+    to { transform: translateX(280%); }
+}
+
+:global(.hero-slot-spinner-PmL7q)::after {
+    animation: hero-progress 1.15s ease-in-out infinite;
+}
+
+:global {
+    .mystremio-settings {
+        position: relative;
+        max-width: 44rem;
+        overflow: visible;
+        color: var(--primary-foreground-color);
+    }
+    .mystremio-settings > div,
+    .section-mystremio {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        overflow: visible;
+    }
+    .section-mystremio {
+        padding: 1.5rem 0 3rem;
+    }
+    .mystremio-hint {
+        opacity: 0.6;
+    }
+    .mystremio-reload {
+        position: absolute;
+        z-index: 1;
+        top: -4rem;
+        right: 0;
+        padding: 0.6rem 1.2rem;
+        border-radius: 999px;
+        font-weight: 600;
+        background: var(--overlay-color);
+    }
+    .category-GP0hI {
+        position: relative;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: start;
+        margin-bottom: 1rem;
+        padding-bottom: 1rem;
+        overflow: visible;
+    }
+    .category-GP0hI:not(:last-child) {
+        border-bottom: thin solid var(--overlay-color);
+    }
+    .heading-XePFl {
+        position: relative;
+        height: 4rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+    .heading-XePFl .label-N_O2v {
+        flex: none;
+        font-size: 1.1rem;
+    }
+    .heading-XePFl .icon-oZoyV {
+        flex: none;
+        width: 2rem;
+        height: 2rem;
+    }
+    .option-vFOAS {
+        position: relative;
+        width: 100%;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 2rem;
+        margin-bottom: 2rem;
+        overflow: visible;
+    }
+    .option-vFOAS > .heading-dYMDt,
+    .option-vFOAS > .content-P2T0i {
+        flex: 1 1 50%;
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .option-vFOAS > .content-P2T0i {
+        justify-content: center;
+        overflow: visible;
+    }
+    .option-vFOAS .label-qI6Vh {
+        line-height: 1.5rem;
+    }
+    .option-vFOAS .multiselect {
+        width: 100%;
+        padding: 0;
+        border-radius: 3.5rem;
+        background: var(--overlay-color);
+    }
+    .option-vFOAS .button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 3.5rem;
+        padding: 0 2rem;
+        border-radius: 3.5rem;
+        font-weight: 500;
+        background: var(--overlay-color);
+    }
+    .multiselect-button-mystremio {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        height: 3.5rem;
+        padding: 0 1.5rem;
+    }
+    .multiselect-button-mystremio .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .multiselect-button-mystremio .icon {
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        opacity: 0.6;
+    }
+    .multiselect-button-mystremio .icon.open {
+        transform: rotate(180deg);
+    }
+
+    .hero-row-MReGl {
+        margin-top: 0;
+        margin-bottom: 0.25rem;
+        position: relative;
+    }
+    .hero-slot-szdy9 {
+        position: relative;
+        left: 50%;
+        right: 50%;
+        margin-left: -50vw;
+        margin-right: -50vw;
+        width: 100vw;
+        aspect-ratio: auto;
+        min-height: 0;
+        height: calc(100vh - var(--mystremio-hero-reserved-below, 22.5rem));
+        max-height: calc(100vh - var(--mystremio-hero-reserved-below, 22.5rem));
+        margin-top: 0;
+        margin-bottom: 0;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        background-color: #141414;
+        overflow: hidden;
+    }
+    .hero-row-MReGl + [class*="board-row"] {
+        margin-top: 0.5rem;
+    }
+    .hero-slot-loader-defhU {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #0c0c0c 0%, #1a1a1a 50%, #0c0c0c 100%);
+    }
+    .hero-slot-szdy9[data-state='ready'] .hero-slot-loader-defhU {
+        display: none;
+    }
+    .hero-slot-spinner-PmL7q,
+    .hero-slot-progress-PmL7q {
+        position: relative;
+        width: min(320px, 70vw);
+        height: 4px;
+        border: none;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        animation: none;
+    }
+    .hero-slot-spinner-PmL7q::after,
+    .hero-slot-progress-PmL7q::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.2) 0%,
+          rgba(255, 255, 255, 0.95) 50%,
+          rgba(255, 255, 255, 0.2) 100%
+        );
+    }
+    .hero-image-stack-FF4jn {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        transition: opacity 0.35s ease-in-out;
+    }
+    .hero-container-fUAsb {
+        position: absolute !important;
+        inset: 0 !important;
+        display: block !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: unset !important;
+        max-height: none !important;
+        overflow: hidden;
+        z-index: 2;
+        pointer-events: none;
+        box-sizing: border-box;
+    }
+    .hero-image-Lgzo2 {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 18%;
+        opacity: 1 !important;
+        transition: opacity 0.35s ease-in-out;
+    }
+    .hero-image-fading-CcMHc,
+    .hero-layer-fading-Zv0wf {
+        opacity: 0 !important;
+    }
+    .hero-overlay-eeXbe {
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        z-index: 3;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        padding-bottom: 44px !important;
+        opacity: 1 !important;
+        pointer-events: none;
+        transition: opacity 0.35s ease-in-out;
+    }
+    .hero-copy-WQBGB {
+        /* board-content (1rem) + meta-row header (1rem) */
+        padding-left: 2rem;
+        padding-right: 2rem;
+        box-sizing: border-box;
+    }
+    .hero-overlay-actions-lAN6S {
+        pointer-events: auto;
+    }
+    .rating-item-weUdE {
+        margin: 0;
+    }
+    .rating-text-NjSjq {
+        white-space: nowrap;
+    }
+    @media only screen and (max-width: 900px) {
+        .hero-slot-szdy9 {
+          height: calc(100vh - var(--mystremio-hero-reserved-below, 20rem));
+          max-height: calc(100vh - var(--mystremio-hero-reserved-below, 20rem));
+        }
+    }
+    .dropdown-wrap-u3iw_ {
+        position: relative !important;
+        width: 100%;
+        min-width: 100%;
+        overflow: visible;
+        align-self: stretch;
+    }
+    .custom-dropdown-panel-portal-lWlgi {
+        background: rgba(30, 30, 30, 0.92) !important;
+        backdrop-filter: var(--backdrop-filter) !important;
+        -webkit-backdrop-filter: var(--backdrop-filter) !important;
+        border-radius: var(--border-radius) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+        overflow: hidden;
+    }
+    .custom-dropdown-panel-fit-CLmUS {
+        max-height: min(70vh, 999rem) !important;
+        height: auto !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+    }
+    .panel-toggle-row-br3pa {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2rem;
+        min-height: 3rem;
+        padding: 1rem;
+        color: var(--primary-foreground-color);
+    }
+    .panel-toggle-row-br3pa:hover {
+        background-color: rgba(255, 255, 255, 0.15);
+    }
+    .panel-toggle-label-gZeuK {
+        flex: 1;
+        min-width: 0;
+        line-height: 1.35rem;
+        text-align: left;
+        white-space: normal;
+    }
+    .plugin-block-UXFAc {
+        width: 100%;
+        padding: 0.25rem 0;
+    }
+    .plugin-group-JBMzB {
+        width: 100%;
+    }
+    .plugin-actions-URaEv {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.75rem;
+        flex-shrink: 0;
+    }
+    .gear-button-uaXUf {
+        width: 2rem;
+        height: 2rem;
+        border: 0;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+        color: var(--primary-foreground-color);
+        background: color-mix(in srgb, var(--overlay-color) 72%, transparent);
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .plugin-row-CHiO7 {
+        width: 100%;
+        min-height: 3rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.5rem 1rem;
+    }
+    .plugin-title-uLAZ3 {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        padding-right: 0.5rem;
+    }
+    .plugin-setting-label-row-l5wOf {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        width: 100%;
+    }
+    /* Stack label + Get API Key immediately (native default is a single row). */
+    .plugin-setting-label-row-l5wOf:has(.api-key-link-vAO15) {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: 0.1rem;
+    }
+    .plugin-setting-label-Q1Uqf {
+        flex: 1;
+        min-width: 0;
+        line-height: 1.35rem;
+        text-align: left;
+        white-space: normal;
+        word-break: break-word;
+    }
+    .plugin-setting-label-row-l5wOf:has(.api-key-link-vAO15) .plugin-setting-label-Q1Uqf {
+        flex: none;
+        width: 100%;
+        white-space: nowrap;
+    }
+    .api-key-link-vAO15 {
+        border: 0;
+        padding: 0;
+        margin: 0.15rem 0 0.35rem;
+        background: transparent;
+        color: var(--secondary-accent-color);
+        font-size: 0.82rem;
+        line-height: 1.35rem;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 0.15rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+        align-self: flex-start;
+    }
+    .api-key-link-vAO15:hover {
+        opacity: 0.85;
+    }
+    .plugin-name-xHeoF {
+        line-height: 1.35rem;
+        color: var(--primary-foreground-color);
+        white-space: normal;
+        word-break: break-word;
+    }
+    .plugin-meta-YGk1V {
+        line-height: 1.2rem;
+        font-size: 0.85rem;
+        opacity: 0.72;
+        color: var(--primary-foreground-color);
+        white-space: normal;
+        word-break: break-word;
+    }
+    .plugin-settings-eGNiN {
+        width: calc(100% - 1.5rem);
+        margin: 0.35rem 0.75rem 0.65rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: calc(var(--border-radius) - 2px);
+        background: rgba(0, 0, 0, 0.32);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.18);
+    }
+    .plugin-setting-row-loW8G {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        min-height: 3rem;
+        padding: 0.65rem 1rem;
+        color: var(--primary-foreground-color);
+    }
+    .plugin-setting-row-stacked-PN1AF {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+        padding: 0.75rem 1rem;
+        color: var(--primary-foreground-color);
+    }
+    .plugin-setting-input-b4k_e {
+        width: 100%;
+        height: 3rem;
+        border: 0;
+        border-radius: 2.75rem;
+        padding: 0.75rem 1.5rem;
+        color: var(--primary-foreground-color);
+        background: var(--overlay-color);
+        outline: none;
+    }
+    .library-actions-joRT6 {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        background: transparent;
+    }
+    .library-actions-joRT6 .button {
+        width: 100%;
+    }
+    .quick-row-dFba9 {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        overflow: visible;
+    }
+    .quick-btn-LyqKX,
+    .quick-btn-active-D8lyN {
+        border: var(--focus-outline-size) solid transparent;
+        border-radius: 2.75rem;
+        padding: calc(0.75rem - var(--focus-outline-size)) calc(1.5rem - var(--focus-outline-size));
+        color: var(--primary-foreground-color);
+        background: var(--overlay-color);
+        cursor: pointer;
+        box-sizing: border-box;
+        overflow: visible;
+    }
+    .quick-btn-active-D8lyN {
+        border-color: var(--primary-foreground-color);
+        background: color-mix(in srgb, var(--primary-foreground-color) 20%, var(--overlay-color));
+    }
+}
+
+// Details page
+:global {
+    .mystremio-link-group {
+        display: contents;
+    }
+    .mystremio-watched-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        height: 1.4rem;
+        padding: 0 0.6rem;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+
+        svg {
+            width: 0.85rem;
+            height: 0.85rem;
+        }
+
+        &:hover {
+            border-color: rgba(255, 220, 100, 0.45);
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        &.active {
+            border-color: rgba(255, 190, 60, 0.5);
+            background: rgba(255, 220, 100, 0.35);
+        }
+    }
+    [class*="player-container"] .mystremio-watched-pill {
+        display: none;
+    }
+}

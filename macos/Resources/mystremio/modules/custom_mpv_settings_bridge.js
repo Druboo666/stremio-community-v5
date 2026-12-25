@@ -6,8 +6,6 @@
 
   const STYLE_ID = 'mystremio-mpv-settings-bridge-style';
   const SECTION_ID = 'mystremio-mpv-processing-section';
-  const MPV_CLI_VERSION = 'v0.41.0';
-  const LIBMPV_VERSION = '2.5.0';
 
   function isSettingsPage() {
     return /#\/settings(?:[/?#]|$)/.test(location.hash || '');
@@ -131,15 +129,6 @@
         border-bottom: 2px solid var(--primary-foreground-color, #fff);
         transform: translateY(-2px) rotate(45deg);
         opacity: 0.75;
-      }
-      .mystremio-mpv-sidebar-line {
-        color: rgb(255, 255, 255) !important;
-        font-size: 16px !important;
-        font-family: Inter, TwemojiFlags, sans-serif !important;
-        opacity: 0.3 !important;
-        line-height: normal !important;
-        margin-top: 8px !important;
-        margin-bottom: 8px !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -333,11 +322,7 @@
   function injectMpvSection() {
     if (document.getElementById(SECTION_ID)) return;
 
-    const targetContainer =
-      document.getElementById('mystremio-settings-section') ||
-      document.querySelector('[data-mystremio-quick-section="1"]') ||
-      document.querySelector('[class*="settings-content"] [class*="sections-container"]') ||
-      document.querySelector('[class*="sections-container"]');
+    const targetContainer = document.getElementById('mystremio-settings-section');
 
     if (!targetContainer) return;
 
@@ -358,46 +343,10 @@
     console.info('[StremioCustom] All input.conf features exposed in native-styled Settings UI.');
   }
 
-  function injectMpvVersionSidebar() {
-    const existingMpv = document.getElementById('mystremio-mpv-cli-version');
-    if (existingMpv) return;
-
-    const labels = document.querySelectorAll('[class*="version-info-label"], [class*="info-label"]');
-    let shellVersionEl = null;
-
-    for (const el of labels) {
-      if (el.textContent.includes('Shell Version') || el.textContent.includes('Server Version')) {
-        shellVersionEl = el;
-        break;
-      }
-    }
-
-    if (shellVersionEl && shellVersionEl.parentElement) {
-      const parent = shellVersionEl.parentElement;
-
-      // Line 5: MPV Version
-      const mpvCliEl = document.createElement('div');
-      mpvCliEl.id = 'mystremio-mpv-cli-version';
-      mpvCliEl.className = shellVersionEl.className + ' mystremio-mpv-sidebar-line';
-      mpvCliEl.textContent = `MPV Version: ${MPV_CLI_VERSION}`;
-
-      // Line 6: libmpv Version
-      const libmpvEl = document.createElement('div');
-      libmpvEl.id = 'mystremio-libmpv-version';
-      libmpvEl.className = shellVersionEl.className + ' mystremio-mpv-sidebar-line';
-      libmpvEl.textContent = `libmpv Version: ${LIBMPV_VERSION}`;
-
-      parent.appendChild(mpvCliEl);
-      parent.appendChild(libmpvEl);
-      console.info('[StremioCustom] Split MPV & libmpv version lines injected into Settings sidebar.');
-    }
-  }
-
   function checkAndInject() {
     if (!isSettingsPage()) return;
     injectStyles();
     injectMpvSection();
-    injectMpvVersionSidebar();
   }
 
   window.__stremioCustomMpvSettingsBridgeEnsure = checkAndInject;
@@ -423,5 +372,5 @@
   boot();
   applySavedSettings();
 
-  console.info('[StremioCustom] All input.conf features & split version lines ready.');
+  console.info('[StremioCustom] mpv settings ready.');
 })();

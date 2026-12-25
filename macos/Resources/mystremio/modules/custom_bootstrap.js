@@ -2294,13 +2294,11 @@
       setTimeout(() => {
         if (isOnSettingsPage()) {
           safeRun('settingsCheck', () => window.StremioCustomSettings?.checkSettings?.(pluginApi));
-          safeRun('uiScaleSettings', () => window.StremioCustomUiScale?.scheduleSettingsCheck?.());
         }
       }, 500);
       setTimeout(() => {
         if (isOnSettingsPage()) {
           safeRun('settingsCheck', () => window.StremioCustomSettings?.checkSettings?.(pluginApi));
-          safeRun('uiScaleSettings', () => window.StremioCustomUiScale?.scheduleSettingsCheck?.());
         }
       }, 2500);
     } catch (error) {
@@ -2359,7 +2357,6 @@
           loadPlugin,
           unloadPlugin,
         }));
-        safeRun('uiScaleSettings', () => window.StremioCustomUiScale?.scheduleSettingsCheck?.());
       }, 400);
     }
     if (isPlayerRoute()) {

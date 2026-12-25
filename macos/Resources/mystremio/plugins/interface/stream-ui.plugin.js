@@ -336,8 +336,8 @@
 
   function getStreamContainer(el) {
     if (!el) return null;
-    if (el.matches?.('a[class*="stream-container-"], button[class*="stream-container-"]')) return el;
-    return el.closest('a[class*="stream-container-"], button[class*="stream-container-"]') || el;
+    if (el.matches?.('[class*="stream-container-"]')) return el;
+    return el.closest('[class*="stream-container-"]') || el;
   }
 
   function getRawStreamTitle(el) {
@@ -601,7 +601,7 @@
 
   function getTopLevelStreamLinks(box) {
     if (!box) return [];
-    let links = Array.from(box.querySelectorAll('a[class*="stream-container-"], button[class*="stream-container-"]'));
+    let links = Array.from(box.querySelectorAll('[class*="stream-container-"]'));
     if (!links.length) {
       links = Array.from(box.querySelectorAll('a, button')).filter((a) =>
         a.querySelector('[class*="description-container-"], [class*="addon-name-"]')
@@ -629,6 +629,9 @@
   font-family:"PlusJakartaSans","Arial","Helvetica","TwemojiFlags",sans-serif!important
 }
 
+/* An add-on's own section, once all its rows are in a group */
+.mystremio-stream-section:not(:has([class*="stream-container-"]:not(.sui-hidden-stream))){display:none!important}
+
 .sui-hidden-stream{
   display:none!important;visibility:hidden!important;height:0!important;
   min-height:0!important;margin:0!important;padding:0!important;
@@ -636,8 +639,7 @@
 }
 
 /* Hide raw native stream rows until StreamUI has built once (or pending timeout). */
-html.sui-pending [class*="streams-container-"] > a[class*="stream-container-"],
-html.sui-pending [class*="streams-container-"] > button[class*="stream-container-"]{
+html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
   visibility:hidden!important;height:0!important;min-height:0!important;
   margin:0!important;padding:0!important;overflow:hidden!important;
   border:none!important;pointer-events:none!important
@@ -885,6 +887,20 @@ html.sui-pending [class*="streams-container-"] > button[class*="stream-container
     let observedBox = null;
     let observeGen = 0;
 
+    /**
+     * Moves a row into a group and leaves a marker, so that it can go back to the place
+     * where the page drew it. The page removes rows from there itself.
+     * @param {Element} body
+     * @param {Element} stream
+     */
+    function moveInto(body, stream) {
+      if (!stream.__suiHome) {
+        stream.__suiHome = document.createComment('sui');
+        stream.before(stream.__suiHome);
+      }
+      body.appendChild(stream);
+    }
+
     function unpack(group) {
       const body = group.querySelector('.sui-aio-body');
       const parent = group.parentElement;
@@ -894,7 +910,11 @@ html.sui-pending [class*="streams-container-"] > button[class*="stream-container
       }
       for (const stream of Array.from(body.children)) {
         if (stream.nodeType === 1 && !stream.classList?.contains?.('sui-aio-group')) {
-          parent.insertBefore(stream, group);
+          const home = stream.__suiHome;
+          delete stream.__suiHome;
+          if (home?.isConnected) home.replaceWith(stream);
+          else if (home) stream.remove();
+          else parent.insertBefore(stream, group);
         }
       }
       group.remove();
@@ -1036,7 +1056,7 @@ html.sui-pending [class*="streams-container-"] > button[class*="stream-container
         (n) =>
           n.nodeType === 1 &&
           !n.classList.contains('sui-aio-group') &&
-          n.matches?.('a[class*="stream-container-"], button[class*="stream-container-"]')
+          n.matches?.('[class*="stream-container-"]')
       );
     }
 
@@ -1086,7 +1106,7 @@ html.sui-pending [class*="streams-container-"] > button[class*="stream-container
         }
         const body = acc.querySelector('.sui-aio-body');
         if (!body || !el.isConnected) continue;
-        body.appendChild(el);
+        moveInto(body, el);
         moved = true;
       }
 
@@ -1126,7 +1146,7 @@ html.sui-pending [class*="streams-container-"] > button[class*="stream-container
 
           const target = findAccordion(meta.type, meta.name);
           if (target) {
-            target.querySelector('.sui-aio-body')?.appendChild(stream);
+            moveInto(target.querySelector('.sui-aio-body'), stream);
             changed = true;
           } else {
             needsRebuild = true;
@@ -1232,7 +1252,7 @@ html.sui-pending [class*="streams-container-"] > button[class*="stream-container
         }
         const body = acc.querySelector('.sui-aio-body');
         for (const stream of meta.streams) {
-          if (stream.isConnected) body.appendChild(stream);
+          if (stream.isConnected) moveInto(body, stream);
         }
       }
 

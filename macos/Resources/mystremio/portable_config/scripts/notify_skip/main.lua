@@ -202,6 +202,8 @@ function matches_chapter_pattern(title, category)
     local pattern_string = opts[category .. '_patterns']
     if not title or not pattern_string then return false end
     for pattern in string.gmatch(pattern_string, "([^|]+)") do
+        -- Short names like OP, ED and End must be whole words: "THE WEDDING" is not an ending.
+        if #pattern <= 3 and pattern:match('^%a+$') then pattern = '%f[%a]' .. pattern .. '%f[%A]' end
         if string.match(title, pattern) then return true end
     end
     return false
@@ -291,7 +293,8 @@ function init_filter(property, label, name, params)
         end
     end
     if not exists then
-        local filter_string = "@" .. label .. ":" .. name
+        -- Added switched off ("!"); set_filter_state turns it on when it is needed.
+        local filter_string = "@" .. label .. ":!" .. name
         if params and params.graph then
             filter_string = filter_string .. "=[" .. params.graph .. "]"
         end
@@ -562,6 +565,8 @@ function start_silence_skip()
     reset_black_detection() -- Reset state before starting
     
     state.skip_start_time = get_time()
+    state.speed_before = mp.get_property_number('speed', normal_speed)
+    state.mute_before = mp.get_property_native('mute') or false
     state.silence_active = true
     state.blackframe_skip_active = true
     state.detection.skipping_active = true
@@ -618,8 +623,8 @@ function stop_silence_skip()
         state.observers.blackdetect_skip = nil
     end
     
-    set_mute(false)
-    set_speed(normal_speed)
+    set_mute(state.mute_before or false)
+    set_speed(state.speed_before or normal_speed)
     hide_skip_overlay()
     
     mp.msg.verbose("Silence skip stopped")
@@ -904,7 +909,14 @@ function update_notifications_and_state()
 end
 
 -- Setup functions
+local setup_timer
+
 function finalize_setup()    
+    -- A slow stream may not have a decoder yet, and the filters depend on which one it is.
+    if mp.get_property_native('current-tracks/video') and mp.get_property('hwdec-current', '') == '' then
+        setup_timer = mp.add_timeout(0.5, finalize_setup)
+        return
+    end
     local has_any_chapters = #mp.get_property_native("chapter-list", {}) > 0
     
     state.cache.skippable_chapters = find_skip_chapters()
@@ -934,7 +946,8 @@ function on_file_loaded()
     _update_blackdetect_safety()
     reset_script_state()
     -- Delay setup to ensure other scripts (like profile managers) run first
-    mp.add_timeout(3.5, finalize_setup)
+    if setup_timer then setup_timer:kill() end  -- still waiting for the previous video
+    setup_timer = mp.add_timeout(3.5, finalize_setup)
 end
 
 function reset_script_state()

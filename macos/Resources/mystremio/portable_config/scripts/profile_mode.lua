@@ -46,17 +46,24 @@ local function detect_anime_auto()
   local title = tostring(gp('media-title', '')):lower()
   local path = tostring(gp('path', '')):lower()
   local filename = tostring(gp('filename', '')):lower()
-  local blob = title .. ' ' .. path .. ' ' .. filename
+  local blob = (title .. ' ' .. path .. ' ' .. filename)
+    :gsub('%%(%x%x)', function(h) return string.char(tonumber(h, 16)) end):lower()
 
   -- High confidence anime distribution & release group tags
   local anime_tags = {
-    'subsplease', 'erai%-raws', 'horriblesubs', 'judas', 'crunchyroll',
-    'funimation', '%f[%a]anime%f[%A]', 'ani%-cli', 'tokyotosho', 'nyaa',
-    'animestudio', 'commie', 'coalgirls', 'asw', 'chyu', 'kamy', 'scy',
-    'pas', 'doki', 'golumpa', 'hatsuyuki', 'mezashite', 'reinforce'
+    'subsplease', 'erai%-raws', 'horriblesubs', 'crunchyroll', 'funimation',
+    'anime', 'ani%-cli', 'tokyotosho', 'nyaa', 'animestudio', 'coalgirls'
   }
   for _, tag in ipairs(anime_tags) do
-    if blob:match(tag) then return true end
+    if blob:match('%f[%w]' .. tag .. '%f[%W]') then return true end
+  end
+  -- These names are also found in ordinary titles ("Judas", "The Passenger"), so only [name] counts.
+  local groups = {
+    'judas', 'commie', 'asw', 'chyu', 'kamy', 'scy', 'pas', 'doki',
+    'golumpa', 'hatsuyuki', 'mezashite', 'reinforce'
+  }
+  for _, tag in ipairs(groups) do
+    if blob:find('[' .. tag .. ']', 1, true) then return true end
   end
 
   -- Check track and chapter properties
@@ -127,10 +134,10 @@ local function detect_tv_auto()
   local blob = title .. ' ' .. path .. ' ' .. filename
 
   -- Common TV episode patterns (S01E02, 1x02, Season 1 Episode 2, Ep 12)
-  if blob:match('[sS]%d%d?[eE]%d%d?%d?') then return true end
+  if blob:match('%f[%w]s%d%d?e%d%d?%d?') then return true end
   if blob:match('%f[%a]season%s*%d+') and blob:match('%f[%a]episode%s*%d+') then return true end
   if blob:match('%f[%a]episode%s*%d+') or blob:match('%f[%a]ep%s*%d+') then return true end
-  if blob:match('%f[%d]%d+x%d+') then return true end
+  if blob:match('%f[%w]%d%d?x%d%d%f[%W]') then return true end  -- not 1920x1080
 
   -- Stremio / web stream hints
   if blob:find('stremio://', 1, true) and (blob:find('/series', 1, true) or blob:find('series', 1, true)) then
@@ -152,6 +159,28 @@ local function kind()
 end
 
 local applied
+local changed = {}  -- what the profiles of this video replaced: name -> { before, after }
+
+-- Without this, an HDR video's settings would stay on for the SDR video after it.
+local function restore()
+  for name, v in pairs(changed) do
+    if mp.get_property(name) == v[2] then mp.set_property(name, v[1]) end  -- otherwise changed since then
+  end
+  changed = {}
+end
+
+local function apply_profile(name)
+  local before = {}
+  for _, p in ipairs(mp.get_property_native('profile-list') or {}) do
+    if p.name == name then
+      for _, o in ipairs(p.options or {}) do before[o.key] = mp.get_property(o.key) end
+    end
+  end
+  mp.commandv('apply-profile', name)
+  for key, value in pairs(before) do
+    changed[key] = { changed[key] and changed[key][1] or value, mp.get_property(key) }
+  end
+end
 
 local function evaluate()
   local tracks = mp.get_property_native('track-list') or {}
@@ -177,7 +206,8 @@ local function evaluate()
   local key = table.concat(names, '+')
   if key ~= applied then
     applied = key
-    for _, n in ipairs(names) do mp.commandv('apply-profile', n) end
+    restore()
+    for _, n in ipairs(names) do apply_profile(n) end
   end
 end
 

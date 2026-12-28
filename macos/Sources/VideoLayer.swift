@@ -20,6 +20,11 @@ final class VideoLayer: CAOpenGLLayer {
     private let renderLock = NSLock()
     private var frameReady = false
     private var forceRender = true
+    /// Framebuffers Core Animation has handed us: attached texture and the frame it was last used in.
+    private var poolBuffers: [GLuint: (texture: GLuint, lastFrame: Int)] = [:]
+    private var emptiedBuffers = Set<GLuint>()
+    private var frameCount = 0
+    private var reclaimEnabled = true
 
     init(mpv: MPVController) {
         self.mpv = mpv
@@ -133,6 +138,8 @@ final class VideoLayer: CAOpenGLLayer {
         var viewport = [GLint](repeating: 0, count: 4)
         glGetIntegerv(GLenum(GL_VIEWPORT), &viewport)
 
+        reclaimAbandonedBuffers(current: GLuint(bitPattern: fbo))
+
         if let rc = renderContext {
             mpv_render_context_update(rc)
             var target = mpv_opengl_fbo(fbo: Int32(fbo), w: Int32(viewport[2]), h: Int32(viewport[3]), internal_format: 0)
@@ -153,6 +160,45 @@ final class VideoLayer: CAOpenGLLayer {
         }
         super.draw(inCGLContext: ctx, pixelFormat: pf, forLayerTime: t, displayTime: ts)
         if let rc = renderContext { mpv_render_context_report_swap(rc) }
+    }
+
+    /// CAOpenGLLayer builds a new set of screen-sized buffers after a pause or a size change. On some
+    /// drivers the textures of the old set are never deleted from our context, and each one keeps its
+    /// IOSurface and video memory alive. Shrink those that have left the rotation to a single pixel. The
+    /// GL names stay valid, so a late delete by Core Animation is still harmless.
+    private func reclaimAbandonedBuffers(current fbo: GLuint) {
+        guard reclaimEnabled, fbo != 0 else { return }
+        frameCount += 1
+        if emptiedBuffers.contains(fbo) {
+            // Not expected; stop rather than risk a stale picture.
+            Log.error("[VIDEO]: An emptied layer buffer came back into use; reclaiming is off")
+            reclaimEnabled = false
+            return
+        }
+        if let known = poolBuffers[fbo] {
+            poolBuffers[fbo] = (known.texture, frameCount)
+        } else {
+            var type: GLint = 0
+            var name: GLint = 0
+            let target = GLenum(GL_DRAW_FRAMEBUFFER), color = GLenum(GL_COLOR_ATTACHMENT0)
+            glGetFramebufferAttachmentParameteriv(target, color, GLenum(GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE), &type)
+            guard type == GL_TEXTURE else { return }
+            glGetFramebufferAttachmentParameteriv(target, color, GLenum(GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME), &name)
+            poolBuffers[fbo] = (GLuint(bitPattern: name), frameCount)
+        }
+        guard frameCount % 30 == 0 else { return }
+        let abandoned = poolBuffers.filter { frameCount - $0.value.lastFrame > 120 }
+        guard !abandoned.isEmpty else { return }
+        let rectangle = GLenum(GL_TEXTURE_RECTANGLE)
+        var bound: GLint = 0
+        glGetIntegerv(GLenum(GL_TEXTURE_BINDING_RECTANGLE), &bound)
+        for (key, buffer) in abandoned {
+            glBindTexture(rectangle, buffer.texture)
+            glTexImage2D(rectangle, 0, GL_RGBA8, 1, 1, 0, GLenum(GL_BGRA), GLenum(GL_UNSIGNED_INT_8_8_8_8_REV), nil)
+            poolBuffers[key] = nil
+            emptiedBuffers.insert(key)
+        }
+        glBindTexture(rectangle, GLuint(bitPattern: bound))
     }
 
     /// Frees the render context; must run before mpv_terminate_destroy.

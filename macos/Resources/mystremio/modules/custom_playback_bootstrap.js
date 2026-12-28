@@ -131,7 +131,11 @@
   function updateFullscreenButtonUi() {
     const isActive = Boolean(fullscreenActive);
     const label = isActive ? 'Exit Fullscreen Mode' : 'Enter Fullscreen Mode';
-    const buttons = document.querySelectorAll(
+    // The page behind the player is updated when it is shown again.
+    const player = /^#\/player/.test(location.hash)
+      ? document.querySelector('[class*="player-container"]')
+      : null;
+    const buttons = (player || document).querySelectorAll(
       [
         'button[title*="ullscreen" i]',
         'button[aria-label*="ullscreen" i]',

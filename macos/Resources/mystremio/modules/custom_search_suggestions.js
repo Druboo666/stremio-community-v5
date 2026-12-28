@@ -1493,7 +1493,10 @@
   window.addEventListener('resize', onReposition);
   window.addEventListener('scroll', onReposition, true);
 
-  const observer = new MutationObserver(() => scan());
+  const observer = new MutationObserver(() => {
+    // No search bar during playback.
+    if (!/^#\/player/.test(location.hash)) scan();
+  });
   function start() {
     if (!document.body) {
       document.addEventListener('DOMContentLoaded', start, { once: true });

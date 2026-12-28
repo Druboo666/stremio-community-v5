@@ -239,7 +239,10 @@
   injectStyles();
   scan();
 
-  const observer = new MutationObserver(() => scan());
+  const observer = new MutationObserver(() => {
+    // No settings page during playback.
+    if (!/^#\/player/.test(location.hash)) scan();
+  });
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
   document.addEventListener('mystremio-api-keys-changed', () => {

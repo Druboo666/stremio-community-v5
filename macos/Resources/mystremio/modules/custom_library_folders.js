@@ -1238,8 +1238,12 @@
   });
   window.addEventListener('popstate', scheduleInject);
   document.addEventListener('stremio-custom-bootstrap-ready', scheduleInject);
+  document.addEventListener('stremio-custom-route-change', scheduleInject);
 
-  const observer = new MutationObserver(scheduleInject);
+  const observer = new MutationObserver(() => {
+    // Nothing to do during playback; opening the player already cleared the library.
+    if (!/^#\/player/.test(location.hash)) scheduleInject();
+  });
   const observeTarget = () => {
     const root = document.body || document.documentElement;
     if (!root) {

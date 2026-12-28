@@ -176,7 +176,7 @@
    */
   function decorateStreamFlagsIn(root) {
     if (!root || root.nodeType !== 1) return;
-    root.style.fontFamily = 'inherit, TwemojiFlags, sans-serif';
+    if (!root.style.fontFamily) root.style.fontFamily = 'inherit, TwemojiFlags, sans-serif';
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     const nodes = [];
     let node = walker.nextNode();
@@ -358,23 +358,50 @@
     return getRawStreamTitle(el);
   }
 
+  /**
+   * What one pass over the list has already looked up. Add-ons can return over a thousand rows, and
+   * looking at the whole list again for each row kept the page busy all the time.
+   */
+  let pass = null;
+  function currentPass() {
+    if (!pass) {
+      pass = { box: null, names: null, hints: new WeakMap() };
+      queueMicrotask(() => { pass = null; });
+    }
+    return pass;
+  }
+  function newPass() {
+    pass = null;
+  }
+
+  /**
+   * Row -> name of the closest row above it that has an add-on name, or else below it.
+   * @param {Element} box
+   * @returns {Map<Element, string>}
+   */
+  function neighborNames(box) {
+    const p = currentPass();
+    if (p.names && p.box === box) return p.names;
+    const links = visibleLinks(box);
+    const own = links.map(getDirectAddonTitle);
+    const names = new Map();
+    let near = own.find(Boolean) || '';
+    links.forEach((link, i) => {
+      if (own[i]) near = own[i];
+      names.set(link, near);
+      names.set(getStreamContainer(link) || link, near);
+    });
+    p.box = box;
+    p.names = names;
+    return names;
+  }
+
   function resolveTorrentAddonName(el, box) {
     const direct = getDirectAddonTitle(el);
     if (direct) return direct;
     if (!box) return '';
-    const links = visibleLinks(box);
-    const node = getStreamContainer(el) || el;
-    const idx = links.findIndex((l) => (getStreamContainer(l) || l) === node || l === el);
-    if (idx < 0) return '';
-    for (let j = idx - 1; j >= 0; j--) {
-      const prev = getDirectAddonTitle(links[j]);
-      if (prev) return prev;
-    }
-    for (let j = idx + 1; j < links.length; j++) {
-      const next = getDirectAddonTitle(links[j]);
-      if (next) return next;
-    }
-    return '';
+    const names = neighborNames(box);
+    return names.get(getStreamContainer(el) || el) || names.get(el) || '';
   }
 
   function getAccordionAddonName(el, box) {
@@ -566,7 +593,7 @@
       }
       const g = map.get(key);
       g.firstIdx = Math.min(g.firstIdx, i);
-      if (!g.streams.includes(el)) g.streams.push(el);
+      g.streams.push(el);
     }
 
     return order
@@ -591,7 +618,7 @@
       }
       const g = map.get(key);
       g.firstIdx = Math.min(g.firstIdx, i);
-      if (!g.streams.includes(el)) g.streams.push(el);
+      g.streams.push(el);
     }
 
     return order
@@ -948,6 +975,7 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
      * @returns {Array<object>}
      */
     function collectAllGroups(box) {
+      newPass();
       const claimed = new WeakSet();
       const groups = [];
 
@@ -1091,6 +1119,7 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
     }
 
     function repackOrphans(box) {
+      newPass();
       let moved = false;
       let missingAccordion = false;
 
@@ -1121,6 +1150,7 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
     }
 
     function redistribute(box) {
+      newPass();
       let changed = false;
       let needsRebuild = false;
 
@@ -1900,14 +1930,29 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
    */
   function getStreamTransportHint(el) {
     if (!(el instanceof Element)) return '';
+    const { hints } = currentPass();
+    let hint = hints.get(el);
+    if (hint === undefined) {
+      hint = findStreamTransportHint(el);
+      hints.set(el, hint);
+    }
+    return hint;
+  }
+
+  function findStreamTransportHint(el) {
     try {
       let node = el;
-      for (let depth = 0; node && depth < 12; depth += 1, node = node.parentElement) {
+      let found = false;
+      // The first element drawn by the page leads to all the others above it.
+      for (let depth = 0; node && !found && depth < 12; depth += 1, node = node.parentElement) {
         for (const key of Object.keys(node)) {
           if (!key.startsWith('__reactFiber$') && !key.startsWith('__reactInternalInstance$')) continue;
+          found = true;
           let fiber = node[key];
           let hops = 0;
           while (fiber && hops < 40) {
+            // An add-on's section has its address as the key.
+            if (fiber.type === 'section' && /^https?:/i.test(fiber.key || '')) return fiber.key;
             const props = fiber.memoizedProps || fiber.pendingProps || {};
             const candidates = [
               props?.stream?.addon?.transportUrl,
@@ -2478,6 +2523,7 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
     streamsObserverTarget = target;
     const gen = runtimeGeneration;
     streamsObserver = new MutationObserver(() => {
+      streamsChanged = true;
       if (gen !== runtimeGeneration || !canRunStreamUiWork()) return;
       if (streamsObserveRaf) return;
       streamsObserveRaf = window.requestAnimationFrame(() => {
@@ -2512,9 +2558,27 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
     streamsObserverTarget = null;
   }
 
+  let streamsChanged = true;
+  let lastFullTick = 0;
+
+  /** The regular check: a full one only after a change, or now and then in case one was missed. */
+  function poll() {
+    if (
+      !streamsChanged &&
+      firstBuildDone &&
+      streamsObserver &&
+      Date.now() - lastFullTick < 10000 &&
+      getContentKey() === state.contentKey &&
+      findStreamsBox() === state.lastBox
+    ) return;
+    tick();
+  }
+
   function tick() {
     if (!canRunStreamUiWork()) return;
     if (Date.now() < state.pauseUntil) return;
+    streamsChanged = false;
+    lastFullTick = Date.now();
 
     const contentKey = getContentKey();
     if (contentKey !== state.contentKey) {
@@ -2613,8 +2677,7 @@ html.sui-pending [class*="streams-container-"] [class*="stream-container-"]{
     injectCSS();
     bindStreamsObserver();
     if (!tickInterval) {
-      // Idle poll is light now (same-sig build returns immediately).
-      tickInterval = window.setInterval(tick, streamsLoading() ? 700 : 1500);
+      tickInterval = window.setInterval(poll, streamsLoading() ? 700 : 1500);
     }
     tick();
   }

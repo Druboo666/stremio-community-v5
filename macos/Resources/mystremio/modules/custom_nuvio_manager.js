@@ -373,6 +373,8 @@
 
   function handleMutation() {
     if (isInjectingNavTab || mountScheduled) return;
+    // No menu during playback; the route change on leaving mounts the tab again.
+    if (/^#\/player/.test(location.hash)) return;
 
     const transitionHost = document.getElementById('stremio-custom-nav-transition-host');
     let targetParent = null;

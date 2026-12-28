@@ -233,6 +233,11 @@
     });
   }
 
+  /** The board is not on screen during playback; the route change on leaving scans again. */
+  function isPlayerRoute() {
+    return /^#\/player/.test(location.hash);
+  }
+
   function scanTitles() {
     const root =
       document.querySelector('[class*="continue-watching-row"]') ||
@@ -288,7 +293,7 @@
   }
 
   function scheduleScan() {
-    if (scheduled) return;
+    if (scheduled || isPlayerRoute()) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scan();
@@ -325,6 +330,7 @@
   }
 
   function onRouteOrBoot() {
+    if (isPlayerRoute()) return;
     bindObserver();
     scheduleScan();
   }

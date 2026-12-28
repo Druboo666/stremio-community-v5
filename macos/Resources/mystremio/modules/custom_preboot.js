@@ -8,6 +8,66 @@
   if (window.__stremioCustomPreboot) return;
   window.__stremioCustomPreboot = true;
 
+  /**
+   * The page behind the player stays mounted, and a long stream list there has tens of
+   * thousands of elements. Modules look up player parts many times a second, so on the
+   * player route those lookups start at the player instead of at the document.
+   */
+  function scopePlayerLookups() {
+    const PLAYER = '[class*="player-container"]';
+    const SEEK_BAR = '[class*="seek-bar-container"]';
+    const one = Document.prototype.querySelector;
+    const all = Document.prototype.querySelectorAll;
+    const kinds = new Map();
+    let player = null;
+
+    // 'player': every part is inside the player by definition. 'seek': assumed, so an
+    // empty result is checked against the whole document.
+    function kindOf(selector) {
+      let kind = kinds.get(selector);
+      if (kind !== undefined) return kind;
+      kind = '';
+      if (selector === PLAYER) {
+        kind = 'self';
+      } else {
+        const parts = selector.split(',').map((part) => part.trim());
+        const inPlayer = (part) => part.startsWith(PLAYER + ' ');
+        const inSeekBar = (part) => part === SEEK_BAR || part.startsWith(SEEK_BAR + ' ');
+        if (parts.every(inPlayer)) kind = 'player';
+        else if (parts.every((part) => inPlayer(part) || inSeekBar(part))) kind = 'seek';
+      }
+      if (kinds.size < 500) kinds.set(selector, kind);
+      return kind;
+    }
+
+    function currentPlayer() {
+      if (!/^#\/player/.test(location.hash)) {
+        player = null;
+      } else if (!player?.isConnected || !player.matches(PLAYER)) {
+        player = one.call(document, PLAYER);
+      }
+      return player;
+    }
+
+    document.querySelector = function (selector) {
+      const kind = typeof selector === 'string' ? kindOf(selector) : '';
+      const root = kind && currentPlayer();
+      if (!root) return one.call(document, selector);
+      if (kind === 'self') return root;
+      return root.querySelector(selector) || (kind === 'seek' ? one.call(document, selector) : null);
+    };
+
+    document.querySelectorAll = function (selector) {
+      const kind = typeof selector === 'string' ? kindOf(selector) : '';
+      const root = kind && kind !== 'self' && currentPlayer();
+      if (!root) return all.call(document, selector);
+      const found = root.querySelectorAll(selector);
+      return found.length || kind === 'player' ? found : all.call(document, selector);
+    };
+  }
+
+  scopePlayerLookups();
+
   const HERO_CACHE_KEY = 'mystremio_hero_titles_v1';
   const RELOAD_GUARD_KEY = 'mystremio_hero_crash_reload_v1';
 

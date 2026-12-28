@@ -20,8 +20,8 @@ final class VideoLayer: CAOpenGLLayer {
     private let renderLock = NSLock()
     private var frameReady = false
     private var forceRender = true
-    /// Framebuffers Core Animation has handed us: attached texture and the frame it was last used in.
-    private var poolBuffers: [GLuint: (texture: GLuint, lastFrame: Int)] = [:]
+    /// Framebuffers Core Animation has handed us: attached texture, its width and the frame it was last used in.
+    private var poolBuffers: [GLuint: (texture: GLuint, width: GLint, lastFrame: Int)] = [:]
     private var emptiedBuffers = Set<GLuint>()
     private var frameCount = 0
     private var reclaimEnabled = true
@@ -166,39 +166,69 @@ final class VideoLayer: CAOpenGLLayer {
     /// drivers the textures of the old set are never deleted from our context, and each one keeps its
     /// IOSurface and video memory alive. Shrink those that have left the rotation to a single pixel. The
     /// GL names stay valid, so a late delete by Core Animation is still harmless.
+    /// Other drivers do delete them, and then OpenGL gives the same names to new objects, ours or mpv's.
     private func reclaimAbandonedBuffers(current fbo: GLuint) {
         guard reclaimEnabled, fbo != 0 else { return }
         frameCount += 1
-        if emptiedBuffers.contains(fbo) {
-            // Not expected; stop rather than risk a stale picture.
-            Log.error("[VIDEO]: An emptied layer buffer came back into use; reclaiming is off")
-            reclaimEnabled = false
-            return
-        }
-        if let known = poolBuffers[fbo] {
-            poolBuffers[fbo] = (known.texture, frameCount)
-        } else {
-            var type: GLint = 0
-            var name: GLint = 0
-            let target = GLenum(GL_DRAW_FRAMEBUFFER), color = GLenum(GL_COLOR_ATTACHMENT0)
-            glGetFramebufferAttachmentParameteriv(target, color, GLenum(GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE), &type)
-            guard type == GL_TEXTURE else { return }
-            glGetFramebufferAttachmentParameteriv(target, color, GLenum(GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME), &name)
-            poolBuffers[fbo] = (GLuint(bitPattern: name), frameCount)
-        }
-        guard frameCount % 30 == 0 else { return }
-        let abandoned = poolBuffers.filter { frameCount - $0.value.lastFrame > 120 }
-        guard !abandoned.isEmpty else { return }
         let rectangle = GLenum(GL_TEXTURE_RECTANGLE)
         var bound: GLint = 0
         glGetIntegerv(GLenum(GL_TEXTURE_BINDING_RECTANGLE), &bound)
+        defer { glBindTexture(rectangle, GLuint(bitPattern: bound)) }
+
+        let texture = attachedTexture(GLenum(GL_DRAW_FRAMEBUFFER))
+        guard texture != 0 else { return }
+        if let known = poolBuffers[fbo], known.texture == texture, !emptiedBuffers.contains(fbo) {
+            poolBuffers[fbo]!.lastFrame = frameCount
+        } else {
+            guard let width = rectangleWidth(texture) else { return }
+            if width == 1, emptiedBuffers.contains(fbo) {
+                // Not expected; stop rather than risk a stale picture.
+                Log.error("[VIDEO]: An emptied layer buffer came back into use; reclaiming is off")
+                reclaimEnabled = false
+                return
+            }
+            emptiedBuffers.remove(fbo)
+            poolBuffers[fbo] = (texture, width, frameCount)
+        }
+
+        guard frameCount % 30 == 0 else { return }
+        let abandoned = poolBuffers.filter { frameCount - $0.value.lastFrame > 120 }
+        guard !abandoned.isEmpty else { return }
+        var readBuffer: GLint = 0
+        glGetIntegerv(GLenum(GL_READ_FRAMEBUFFER_BINDING), &readBuffer)
         for (key, buffer) in abandoned {
-            glBindTexture(rectangle, buffer.texture)
-            glTexImage2D(rectangle, 0, GL_RGBA8, 1, 1, 0, GLenum(GL_BGRA), GLenum(GL_UNSIGNED_INT_8_8_8_8_REV), nil)
             poolBuffers[key] = nil
+            guard glIsFramebuffer(key) != 0 else { continue }
+            glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), key)
+            guard attachedTexture(GLenum(GL_READ_FRAMEBUFFER)) == buffer.texture,
+                  rectangleWidth(buffer.texture) == buffer.width else { continue }
+            glTexImage2D(rectangle, 0, GL_RGBA8, 1, 1, 0, GLenum(GL_BGRA), GLenum(GL_UNSIGNED_INT_8_8_8_8_REV), nil)
             emptiedBuffers.insert(key)
         }
-        glBindTexture(rectangle, GLuint(bitPattern: bound))
+        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), GLuint(bitPattern: readBuffer))
+    }
+
+    /// The texture drawn into by the framebuffer bound to `target`, or 0.
+    private func attachedTexture(_ target: GLenum) -> GLuint {
+        var type: GLint = 0
+        var name: GLint = 0
+        let color = GLenum(GL_COLOR_ATTACHMENT0)
+        glGetFramebufferAttachmentParameteriv(target, color, GLenum(GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE), &type)
+        guard type == GL_TEXTURE else { return 0 }
+        glGetFramebufferAttachmentParameteriv(target, color, GLenum(GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME), &name)
+        return GLuint(bitPattern: name)
+    }
+
+    /// Binds a rectangle texture and returns its width; nil for any other kind of texture.
+    private func rectangleWidth(_ texture: GLuint) -> GLint? {
+        let rectangle = GLenum(GL_TEXTURE_RECTANGLE)
+        guard glIsTexture(texture) != 0 else { return nil }
+        while glGetError() != GLenum(GL_NO_ERROR) {}
+        glBindTexture(rectangle, texture)
+        guard glGetError() == GLenum(GL_NO_ERROR) else { return nil }
+        var width: GLint = 0
+        glGetTexLevelParameteriv(rectangle, 0, GLenum(GL_TEXTURE_WIDTH), &width)
+        return width
     }
 
     /// Frees the render context; must run before mpv_terminate_destroy.

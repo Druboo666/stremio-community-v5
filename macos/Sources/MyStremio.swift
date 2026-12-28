@@ -93,6 +93,8 @@ enum MyStremio {
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
         var fkey = /^F([1-9]|1[0-9])$/.test(e.code) && e.code !== 'F5' && e.code !== 'F11';
         if (!e.ctrlKey && !e.altKey && !fkey && e.code !== 'Tab') return;
+        // Stremio's own: shortcut list, gamepad guide, history.
+        if (e.ctrlKey && !e.altKey && !e.shiftKey && /^(Slash|KeyG|Backspace)$/.test(e.code)) return;
         var m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
         var key = m ? (m[1] || m[2]).toLowerCase() : named[e.code] || (/^F[0-9]+$/.test(e.code) ? e.code.toLowerCase() : '');
         if (!key) return;
